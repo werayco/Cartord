@@ -22,7 +22,7 @@ With kubefwd running, use the service names in `.env` (`http://auth-service:9001
 
 ```bash
 docker build -t cartord/frontend-service .
-docker run -p 8080:80 \
+docker run -p 8080:8080 \
   -e VITE_AUTH_SERVICE_URL=http://host.docker.internal:9001 \
   -e VITE_INVENTORY_SERVICE_URL=http://host.docker.internal:9002 \
   -e VITE_ORDER_SERVICE_URL=http://host.docker.internal:9004 \

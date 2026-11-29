@@ -16,6 +16,8 @@ spec:
   containers:
     - name: app
       image: busybox
+      securityContext:
+        allowPrivilegeEscalation: false
       command: ["sh", "-c", "echo hello > /data/test.txt && cat /data/test.txt && sleep 3600"]
       volumeMounts:
         - name: data
