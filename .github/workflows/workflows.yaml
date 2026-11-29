@@ -48,6 +48,12 @@ jobs:
             image: notification-service
           - service: ai_service
             image: ai-service
+          - service: frontend-service
+            image: frontend-service
+          - service: init_scripts
+            image: cartord-init
+            context: .
+            dockerfile: ./shared/init_scripts/Dockerfile
 
     steps:
       - name: Checkout
@@ -65,8 +71,8 @@ jobs:
       - name: Build and Push
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
-          context: ./services/${{ matrix.service }}
-          file: ./services/${{ matrix.service }}/Dockerfile
+          context: ${{ matrix.context || format('./services/{0}', matrix.service) }}
+          file: ${{ matrix.dockerfile || format('./services/{0}/Dockerfile', matrix.service) }}
           push: true
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.image }}:latest
