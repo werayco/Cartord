@@ -1,0 +1,5 @@
+**
+!shared/
+!shared/init_scripts/
+!shared/init_scripts/**
+!shared/inventory.json
