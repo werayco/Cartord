@@ -21,6 +21,11 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             {{- toYaml .Values.postgresql.args | nindent 12 }}
+          env:
+            # EBS volumes arrive with a lost+found folder at their root, which makes
+            # initdb refuse to start. Keep the data in a subfolder instead.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
           envFrom:
             - secretRef:
                 name: {{ .Values.secretName }}
