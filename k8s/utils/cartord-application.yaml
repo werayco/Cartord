@@ -7,7 +7,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/werayco/Cartord.git
-    targetRevision: fix/eks-k8s-setup
+    targetRevision: main
     path: k8s
     helm:
       releaseName: cartord
@@ -18,3 +18,7 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: cartord
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
