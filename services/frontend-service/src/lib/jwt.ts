@@ -12,10 +12,6 @@ export function decodeJwt(token: string): Record<string, unknown> {
   }
 }
 
-/**
- * Works out the account role from the token claims. The claim name is not documented in the
- * repo, so several common names are checked; `hint` is used when none match.
- */
 export function resolveRole(token: string, hint: Role): Role {
   const claims = decodeJwt(token);
   const raw = [claims.role, claims.roles, claims.user_type, claims.type, claims.account_type]

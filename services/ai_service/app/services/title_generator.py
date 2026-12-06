@@ -11,7 +11,7 @@ from app.models.conversation import Conversation
 from app.services.socket_registry import conversation_channel
 
 title_llm = ChatGroq(
-    model="openai/gpt-oss-safeguard-20b", # openai/gpt-oss-safeguard-20b
+    model="openai/gpt-oss-safeguard-20b",
     api_key=settings.LLM_API_KEY,
     temperature=0.2,
     max_tokens=64,
@@ -51,4 +51,4 @@ async def generate_and_publish_title(conversation_id: str, first_message: str) -
             "title": title,
         }))
     except Exception as e:
-        logger.error(f"Title generation failed for {conversation_id}: {e}")  # never fail the chat turn
+        logger.error(f"Title generation failed for {conversation_id}: {e}")

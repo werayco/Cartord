@@ -32,7 +32,6 @@ export const authApi = {
     request("auth", `${base}/seller/register`, { method: "POST", auth: false, body }),
 
   async me(role: Role, accessToken: string): Promise<SessionUser> {
-    // No admin /me endpoint is documented; derive the admin identity from the token claims.
     if (role === "admin") return normalizeUser(decodeJwt(accessToken));
     return normalizeUser(await request("auth", `${base}/${seg(role)}/me`));
   },

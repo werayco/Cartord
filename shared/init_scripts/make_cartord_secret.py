@@ -25,23 +25,14 @@ import string
 import sys
 from pathlib import Path
 
-# ----------------------------------------------------------------------------
-# Settings. Edit these if your paths differ.
-# ----------------------------------------------------------------------------
-# Files are read in order. A later file overrides an earlier one. Missing files
-# are skipped with a notice.
 ENV_FILES = [
     Path(r"C:\Users\Ray\Documents\cartord\shared\compose_files\.env.k8s"),
 ]
 OUT_FILE = Path("./cartord-secret.json")
-OVERWRITE = False  # set to True to replace an existing OUT_FILE
-
-# ----------------------------------------------------------------------------
+OVERWRITE = False
 
 ALNUM = string.ascii_letters + string.digits
 
-# Keys copied from the .env files when present and non-empty. The value on the
-# right is the default used when the key is missing or empty.
 FROM_ENV_WITH_DEFAULT = {
     "ADMIN_USERNAME": "admin",
     "ADMIN_NAME": "admin",
@@ -68,9 +59,6 @@ FROM_ENV_WITH_DEFAULT = {
     "MAILPIT_PORT": "1025",
 }
 
-# Sensitive values you supply. Copied from the .env files when present, unless
-# the value looks like a placeholder. Empty when missing (except ADMIN_PASSWORD,
-# which is generated when missing).
 SENSITIVE_FROM_ENV = [
     "ADMIN_PASSWORD",
     "LLM_API_KEY",
@@ -81,7 +69,6 @@ SENSITIVE_FROM_ENV = [
 
 PLACEHOLDER_MARKERS = ("changeme", "change_me", "replace_me", "your_", "your-", "xxxx", "todo")
 
-# Keys every service needs from the secret (checked at the end).
 REQUIRED = {
     "ACCESS_TOKEN_EXPIRE_MINUTES", "ADMIN_COUNT", "ADMIN_EMAIL", "ADMIN_NAME",
     "ADMIN_PASSWORD", "ADMIN_USERNAME", "AI_DATABASE_URL", "AUTH_DATABASE_URL",
@@ -98,7 +85,6 @@ REQUIRED = {
 
 
 def rand_alnum(n: int = 32) -> str:
-    # Letters and digits only, so the value is safe inside a database URL.
     return "".join(secrets.choice(ALNUM) for _ in range(n))
 
 
@@ -160,7 +146,6 @@ def main() -> int:
 
     env = load_env_files()
 
-    # Plain values with defaults.
     cfg = {}
     from_env = []
     for key, default in FROM_ENV_WITH_DEFAULT.items():
@@ -171,7 +156,6 @@ def main() -> int:
         else:
             cfg[key] = default
 
-    # Sensitive values you supply.
     sens = {}
     ignored_placeholders = []
     for key in SENSITIVE_FROM_ENV:
@@ -188,7 +172,7 @@ def main() -> int:
         sens["ADMIN_PASSWORD"] = rand_alnum(20)
 
     pg_password = rand_alnum(32)
-    pg_user = "rayco"  # fixed: the postgres init SQL runs ALTER ROLE rayco
+    pg_user = "rayco"
 
     def db_url(db: str) -> str:
         return f"postgresql+asyncpg://{pg_user}:{pg_password}@cartord-postgres:5432/{db}"
@@ -199,7 +183,6 @@ def main() -> int:
     )
 
     doc = {
-        # Postgres (always generated fresh)
         "POSTGRES_USER": pg_user,
         "POSTGRES_PASSWORD": pg_password,
         "AUTH_DATABASE_URL": db_url("auth_db"),
@@ -207,7 +190,6 @@ def main() -> int:
         "ORDER_DATABASE_URL": db_url("order_db"),
         "PAYMENT_DATABASE_URL": db_url("payment_db"),
         "AI_DATABASE_URL": db_url("ai_db"),
-        # In-cluster dependencies (release name must be `cartord`)
         "REDIS_HOST": "cartord-redis-master",
         "REDIS_PORT": "6379",
         "KAFKA_BOOTSTRAP_SERVERS": "cartord-kafka:9092",
@@ -215,13 +197,11 @@ def main() -> int:
         "ELASTICSEARCH_HOST": "elasticsearch-master",
         "ELASTICSEARCH_PORT": "9200",
         "ELASTICSEARCH_PASSWORD": rand_alnum(24),
-        # Auth and signing (always generated fresh)
         "JWT_PRIVATE_KEY": secrets.token_urlsafe(64),
         "SERVICE_SHARED_KEY": secrets.token_urlsafe(48),
         "MFA_ENCRYPTION_KEY": base64.urlsafe_b64encode(os.urandom(32)).decode(),
         "AUTH_DELEGATION_SECRET": delegation_secret,
         "AI_AGENT_SECRET_HASH": hashlib.sha256(delegation_secret.encode()).hexdigest(),
-        # Admin account
         "ADMIN_COUNT": cfg["ADMIN_COUNT"],
         "ADMIN_USERNAME": cfg["ADMIN_USERNAME"],
         "ADMIN_NAME": cfg["ADMIN_NAME"],
@@ -229,12 +209,10 @@ def main() -> int:
         "ADMIN_PASSWORD": sens["ADMIN_PASSWORD"],
         "ACCESS_TOKEN_EXPIRE_MINUTES": cfg["ACCESS_TOKEN_EXPIRE_MINUTES"],
         "REFRESH_TOKEN_EXPIRE_DAYS": cfg["REFRESH_TOKEN_EXPIRE_DAYS"],
-        # App config
         "ALLOW_ORIGINS": cfg["ALLOW_ORIGINS"],
         "CIRCUIT_BREAKER_TIMEOUT_DURATION": cfg["CIRCUIT_BREAKER_TIMEOUT_DURATION"],
         "CIRCUIT_BREAKER_FAIL_MAX": cfg["CIRCUIT_BREAKER_FAIL_MAX"],
         "LOW_STOCK_THRESHOLD": cfg["LOW_STOCK_THRESHOLD"],
-        # AI service
         "LLM_API_KEY": sens["LLM_API_KEY"],
         "GEMINI_API_KEY": sens["GEMINI_API_KEY"],
         "GEMINI_EMBEDDING_MODEL": cfg["GEMINI_EMBEDDING_MODEL"],
@@ -243,7 +221,6 @@ def main() -> int:
         "TEMPERATURE": cfg["TEMPERATURE"],
         "CHUNK_SIZE": cfg["CHUNK_SIZE"],
         "CHUNK_OVERLAP": cfg["CHUNK_OVERLAP"],
-        # Notification
         "EMAIL_PROVIDER": cfg["EMAIL_PROVIDER"].lower(),
         "EMAIL_FROM": cfg["EMAIL_FROM"],
         "RESEND_API_KEY": sens["RESEND_API_KEY"],
@@ -254,8 +231,6 @@ def main() -> int:
         "SMTP_USE_TLS": cfg["SMTP_USE_TLS"],
         "MAILPIT_HOST": cfg["MAILPIT_HOST"],
         "MAILPIT_PORT": cfg["MAILPIT_PORT"],
-        # Error tracking: charts read these keys even with GlitchTip disabled.
-        # An empty value is fine, the services skip Sentry when it has no "@".
         "GLITCHTIP_AI_DSN": "",
         "GLITCHTIP_AUTH_DSN": "",
         "GLITCHTIP_INVENTORY_DSN": "",

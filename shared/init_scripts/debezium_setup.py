@@ -30,7 +30,6 @@ def outbox_connector(
             "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
             "transforms.outbox.table.field.event.id": "id",
             "transforms.outbox.table.field.event.key": event_key,
-            # "transforms.outbox.table.field.event.timestamp": "created_at",
             "transforms.outbox.table.field.event.payload": "payload",
             "transforms.outbox.table.expand.json.payload": "true",
             "transforms.outbox.table.fields.additional.placement": "event_type:header:eventType",

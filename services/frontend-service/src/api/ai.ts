@@ -125,7 +125,6 @@ export function decodeIncoming(data: string): IncomingChat {
   try {
     parsed = JSON.parse(data);
   } catch {
-    /* plain text frame */
   }
   if (typeof parsed === "string") return { type: "message", text: parsed, products: [] };
   if (!parsed || typeof parsed !== "object") return { type: "message", text: String(parsed), products: [] };

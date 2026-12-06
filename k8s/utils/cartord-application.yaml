@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cartord
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/werayco/Cartord.git
+    targetRevision: fix/eks-k8s-setup
+    path: k8s
+    helm:
+      releaseName: cartord
+      valueFiles:
+        - values-dev.yaml
+        - values-eks.yaml
+        - values-monitoring.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cartord

@@ -17,7 +17,6 @@ export interface RequestOptions {
   body?: unknown;
   form?: FormData;
   query?: Record<string, string | number | undefined | null>;
-  /** Send the bearer token. Defaults to true. */
   auth?: boolean;
   signal?: AbortSignal;
 }

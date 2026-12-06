@@ -4,19 +4,12 @@ import { usePersisted } from "../hooks/usePersisted";
 import { uid } from "../lib/uid";
 import { useAuth } from "./AuthContext";
 
-/*
- * The backend has no cart, wishlist, recently-viewed or order-history endpoints (see README gaps).
- * Until it does, these live in the browser, scoped per signed-in username. They are UI conveniences,
- * not a source of truth: prices and stock are always re-validated by the order service.
- */
-
 export interface CartLine {
   sku: string;
   name: string;
   unit_price: number;
   max: number;
   quantity: number;
-  /** Idempotency key for this line. Regenerated when the quantity changes. */
   key: string;
 }
 

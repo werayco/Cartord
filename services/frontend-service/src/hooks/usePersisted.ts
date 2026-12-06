@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 
-/** localStorage-backed state keyed per user. Pass null to disable persistence. */
 export function usePersisted<T>(key: string | null, initial: T) {
   const [value, setValue] = useState<T>(initial);
 
@@ -26,7 +25,6 @@ export function usePersisted<T>(key: string | null, initial: T) {
           try {
             localStorage.setItem(key, JSON.stringify(resolved));
           } catch {
-            /* ignore quota errors */
           }
         }
         return resolved;

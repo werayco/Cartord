@@ -42,7 +42,6 @@ const newConversation = (): Conversation => ({ id: uid(), title: "New chat", upd
 
 export default function ChatPage() {
   const { user, role } = useAuth();
-  /* No conversation-history endpoint exists, so chats are stored in this browser (see README gaps). */
   const [chats, setChats] = usePersisted<Conversation[]>(user ? `cartord.${user.username}.chats` : null, []);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -183,7 +182,6 @@ export default function ChatPage() {
 
   const onMessage = useCallback(
     (m: IncomingChat) => {
-      // Replies belong to the chat the question was asked in, even if the user switched chats meanwhile.
       const pending = pendingRef.current;
       const id = pending?.conversationId ?? activeRef.current;
 

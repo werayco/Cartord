@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/Button";
 
-/** The statistics endpoints take a free-form `period` query (default "all"); valid values are defined by the backend. */
 export function PeriodPicker({ value, onApply }: { value: string; onApply: (v: string) => void }) {
   const [draft, setDraft] = useState(value);
   const submit = (e: FormEvent) => {

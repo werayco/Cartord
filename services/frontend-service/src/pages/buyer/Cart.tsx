@@ -15,8 +15,6 @@ export default function Cart() {
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<number>(0);
 
-  // The order API accepts a list; each cart line is submitted as a one-item order.
-  // The line's idempotency key is reused on retry, so a double click or network retry can't duplicate it.
   const checkout = async () => {
     setPlacing(true);
     setDone(0);

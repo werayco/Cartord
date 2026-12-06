@@ -1,7 +1,7 @@
 DATA = """
-Cartord is a marketplace where buyers shop from independent sellers. Prices are shown in Nigerian naira. Buyers, sellers, and administrators each have their own account and dashboard.
+Cartord is a marketplace where buyers shop from independent sellers. Prices are shown in Nigerian naira. Buyers and sellers each have their own account and dashboard.
 
-How do I sign in? Open Sign in. Choose the Buyer or Seller tab, then enter your username and password. After a buyer signs in, Cartord opens the shop. A seller goes to the seller dashboard. Administrators use their own sign-in and land on the admin overview.
+How do I sign in? Open Sign in. Choose the Buyer or Seller tab, then enter your username and password. After a buyer signs in, Cartord opens the shop. A seller goes to the seller dashboard.
 
 How do I create an account? Choose Get started on the public site, or Sign up. To sell, choose Sell in the top bar or Start selling in the buyer sidebar, which opens seller sign-up.
 

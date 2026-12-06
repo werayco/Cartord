@@ -18,7 +18,6 @@ export default function ProductDetail() {
   const [added, setAdded] = useState(false);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
 
-  // No GET-by-id route exists, so the product is found in the full catalogue (see README gaps).
   const { data, loading, error, reload } = useAsync((s) => searchApi.all(s), []);
   const product = data?.find((p) => p.sku === sku);
 

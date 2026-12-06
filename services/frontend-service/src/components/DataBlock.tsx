@@ -3,12 +3,6 @@ import { compact, humanize } from "../lib/format";
 import { StatCard } from "./ui/StatCard";
 import { ErrorState, Skeleton } from "./ui/feedback";
 
-/*
- * Admin statistics endpoints return schemas that aren't documented. Rather than guessing field
- * names, this renders whatever comes back: numbers become stat cards, arrays of objects become
- * tables, and nested objects are flattened to "Parent child" labels.
- */
-
 type Scalar = string | number | boolean | null;
 
 function flatten(value: unknown, prefix = "", out: Array<[string, Scalar]> = []): Array<[string, Scalar]> {
