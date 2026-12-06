@@ -35,6 +35,10 @@ grafana:
   enabled: true
   nodeSelector:
     workload: monitoring
+  admin:
+    existingSecret: cartord-secrets
+    userKey: GRAFANA_ADMIN_USER
+    passwordKey: GRAFANA_ADMIN_PASSWORD
   tolerations:
     - key: workload
       operator: Equal
