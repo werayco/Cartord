@@ -193,3 +193,21 @@ frontend-service:
       value: "content"
     - name: VITE_CURRENCY
       value: "NGN"
+
+grafana:
+  enabled: false
+  ingress:
+    enabled: true
+    ingressClassName: alb
+    annotations:
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f"
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: /api/health
+    path: /
+    pathType: Prefix
+    hosts:
+      - grafana.devrayco.name.ng
