@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pyfiglet import Figlet
 
-from app import models  # noqa: F401  <-- ensures all models register with Base.metadata
+from app import models  # noqa: F401
 from app.core.config import settings
 from app.db.session import Base, engine
 from app.kafka.consumer import kafka_manager

@@ -1,0 +1,195 @@
+glitchtip:
+  enabled: false
+jaeger:
+  enabled: false
+opentelemetry-operator:
+  enabled: false
+otel-collector:
+  enabled: false
+prometheus:
+  enabled: false
+grafana:
+  enabled: false
+
+elasticsearch:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2Gi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+
+kafka:
+  controller:
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1Gi
+      limits:
+        cpu: 750m
+        memory: 1536Mi
+
+auth-service:
+  ingress:
+    enabled: true
+    className: alb
+    annotations:
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f"
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+    hosts:
+      - host: auth.devrayco.name.ng
+        paths:
+          - path: /
+            pathType: Prefix
+
+inventory-service:
+  ingress:
+    enabled: true
+    className: alb
+    annotations:
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f"
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+    hosts:
+      - host: inventory.devrayco.name.ng
+        paths:
+          - path: /
+            pathType: Prefix
+
+order-service:
+  ingress:
+    enabled: true
+    className: alb
+    annotations:
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f"
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+    hosts:
+      - host: order.devrayco.name.ng
+        paths:
+          - path: /
+            pathType: Prefix
+
+payment-service:
+  ingress:
+    enabled: true
+    className: alb
+    annotations:
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f"
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+    hosts:
+      - host: payment.devrayco.name.ng
+        paths:
+          - path: /
+            pathType: Prefix
+
+notification-service:
+  ingress:
+    enabled: true
+    className: alb
+    annotations:
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f"
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+    hosts:
+      - host: notification.devrayco.name.ng
+        paths:
+          - path: /
+            pathType: Prefix
+
+search-service:
+  ingress:
+    enabled: true
+    className: alb
+    annotations:
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f"
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+    hosts:
+      - host: search.devrayco.name.ng
+        paths:
+          - path: /
+            pathType: Prefix
+
+ai-service:
+  ingress:
+    enabled: true
+    className: alb
+    annotations:
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f"
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+      alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=300
+    hosts:
+      - host: ai.devrayco.name.ng
+        paths:
+          - path: /
+            pathType: Prefix
+
+frontend-service:
+  ingress:
+    enabled: true
+    className: alb
+    annotations:
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f"
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: /
+    hosts:
+      - host: cartord.devrayco.name.ng
+        paths:
+          - path: /
+            pathType: Prefix
+  env:
+    - name: VITE_AUTH_SERVICE_URL
+      value: "https://auth.devrayco.name.ng"
+    - name: VITE_INVENTORY_SERVICE_URL
+      value: "https://inventory.devrayco.name.ng"
+    - name: VITE_ORDER_SERVICE_URL
+      value: "https://order.devrayco.name.ng"
+    - name: VITE_PAYMENT_SERVICE_URL
+      value: "https://payment.devrayco.name.ng"
+    - name: VITE_SEARCH_SERVICE_URL
+      value: "https://search.devrayco.name.ng"
+    - name: VITE_AI_SERVICE_URL
+      value: "https://ai.devrayco.name.ng"
+    - name: VITE_AI_WS_URL
+      value: "wss://ai.devrayco.name.ng/api/v1/ws/chat"
+    - name: VITE_AI_WS_MESSAGE_FIELD
+      value: "content"
+    - name: VITE_CURRENCY
+      value: "NGN"

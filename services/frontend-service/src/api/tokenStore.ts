@@ -28,7 +28,6 @@ export const tokenStore = {
     try {
       localStorage.setItem(KEY, JSON.stringify(next));
     } catch {
-      /* storage unavailable: session lasts until reload */
     }
   },
   clear() {
@@ -36,12 +35,10 @@ export const tokenStore = {
     try {
       localStorage.removeItem(KEY);
     } catch {
-      /* ignore */
     }
   },
 };
 
-/** The token response shape is not documented; accept the usual names. */
 export function extractTokens(data: unknown): { access: string | null; refresh: string | null } {
   const response = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
   const nested = response.tokens;

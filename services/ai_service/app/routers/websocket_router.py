@@ -33,11 +33,11 @@ async def chat_socket(websocket: WebSocket):
                     data=data,
                     db=db,
                     user_id=user_id,
-                )  # this logic handles ack sending to the user and it returns the conversation_id
+                )
                 if conversation_id:
                     await bridge.ensure_subscribed(
                         conversation_id
-                    )  # this subs to the conversation id channel
+                    )
     except WebSocketDisconnect:
         logger.info(f"WebSocket disconnected for user {user_id}")
     except Exception as e:

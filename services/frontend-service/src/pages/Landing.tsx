@@ -8,7 +8,6 @@ import { LinkButton } from "../components/ui/Button";
 import { Icon, type IconName } from "../components/ui/Icon";
 import { ErrorState, Skeleton } from "../components/ui/feedback";
 
-/* Category chips are search shortcuts. The inventory schema has no category field yet. */
 const categories: Array<{ label: string; query: string; icon: IconName }> = [
   { label: "Electronics", query: "electronics", icon: "layout" },
   { label: "Fashion", query: "fashion", icon: "tag" },

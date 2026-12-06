@@ -25,7 +25,6 @@ const num = (v: unknown, fallback = 0): number => {
 
 export function normalizeProduct(raw: unknown): Product {
   const r = (raw ?? {}) as Record<string, unknown>;
-  // Elasticsearch-style hits keep the document in _source
   const s = (r._source && typeof r._source === "object" ? r._source : r) as Record<string, unknown>;
   return {
     id: (s.id ?? r._id) as string | number | undefined,
@@ -51,7 +50,6 @@ export function normalizeProduct(raw: unknown): Product {
   };
 }
 
-/** Accepts a bare array or common wrappers ({items}, {data}, {results}, ES {hits:{hits}}). */
 export function unwrapList(raw: unknown): unknown[] {
   if (Array.isArray(raw)) return raw;
   if (raw && typeof raw === "object") {

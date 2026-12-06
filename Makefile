@@ -24,6 +24,7 @@ k8s-init:
 
 k8s:
 	helm upgrade --install cartord ./k8s --namespace cartord -f ./k8s/values.yaml --create-namespace
+
 init:
 # 	docker network create mynet
 	docker run --rm --network $(NETWORK) -e PYTHONDONTWRITEBYTECODE=1 -v "$(CURDIR)/shared:/app/shared:ro" -w /app python:3.12-slim sh -c "pip install -q --no-cache-dir --root-user-action=ignore -r shared/init_scripts/requirements.txt && python -m shared.init_scripts.debezium_setup && python -m shared.init_scripts.seed && python -m shared.init_scripts.create_topics"

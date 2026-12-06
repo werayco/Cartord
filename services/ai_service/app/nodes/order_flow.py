@@ -73,7 +73,7 @@ async def collect_order_details(
     else:
         slots: OrderSlots = await slot_llm.ainvoke(
             [HumanMessage(content=text)], config
-        )  # this extracts product_query and quantity from the user's answer
+        )
 
         if slots.product_query:
             draft["product_query"] = slots.product_query

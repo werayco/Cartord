@@ -59,10 +59,6 @@ export function EmptyState({
   );
 }
 
-/**
- * Marks a screen or action whose backend endpoint does not exist yet.
- * Keeps planned functionality visibly separate from what is wired to a real API.
- */
 export function GapNotice({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex gap-3 rounded-2xl border border-amber-300/70 bg-amber-50 p-4 text-sm text-amber-900">

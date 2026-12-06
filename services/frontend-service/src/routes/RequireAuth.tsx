@@ -4,7 +4,6 @@ import { PageSpinner } from "../components/ui/Spinner";
 import type { Role } from "../api/types";
 import { homeFor } from "../lib/routes";
 
-/** Blocks anonymous visitors and, when `roles` is given, sends other roles to their own area. */
 export function RequireAuth({ roles }: { roles?: Role[] }) {
   const { status, role } = useAuth();
   const location = useLocation();

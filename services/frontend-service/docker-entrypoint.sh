@@ -1,5 +1,4 @@
 #!/bin/sh
-# Writes runtime config from environment variables, then starts nginx.
 cat > /usr/share/nginx/html/config.js <<JS
 window.__CARTORD_CONFIG__ = {
   VITE_AUTH_SERVICE_URL: "${VITE_AUTH_SERVICE_URL}",
