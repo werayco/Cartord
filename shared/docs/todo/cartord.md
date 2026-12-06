@@ -36,7 +36,7 @@
 
 - [ ] Remove any direct cross-service DB/table access; replace with API calls or events
 
-## System Design
+## System Design (Completed)
 
 - [ ] Finalize saga flow diagram (order → inventory → payment → notification)
 
