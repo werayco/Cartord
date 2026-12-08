@@ -49,6 +49,17 @@ auth-service:
             pathType: Prefix
 
 inventory-service:
+  image:
+    pullPolicy: Always
+  serviceAccount:
+    create: true
+    name: inventory-service
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::310405615855:role/CartordInventoryS3Role
+      eks.amazonaws.com/sts-regional-endpoints: "true"
+  productImages:
+    s3Bucket: cartord-product-images-devrayco
+    s3Region: us-east-1
   ingress:
     enabled: true
     className: alb

@@ -25,6 +25,22 @@ class ProductImageStorage:
         self._ready = False
         self._lock = asyncio.Lock()
 
+    @property
+    def _bucket(self) -> str:
+        return settings.PRODUCT_IMAGE_S3_BUCKET or settings.MINIO_BUCKET
+
+    def _s3_client(self):
+        return boto3.client(
+            "s3",
+            region_name=settings.PRODUCT_IMAGE_S3_REGION,
+            config=Config(
+                signature_version="s3v4",
+                s3={"addressing_style": "virtual"},
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
+        )
+
     def _client(self, endpoint: str):
         if not settings.MINIO_ACCESS_KEY or not settings.MINIO_SECRET_KEY:
             raise ImageStorageError("Product image storage credentials are not configured")
@@ -43,6 +59,10 @@ class ProductImageStorage:
         )
 
     def _internal(self):
+        if settings.PRODUCT_IMAGE_S3_BUCKET:
+            if self._internal_client is None:
+                self._internal_client = self._s3_client()
+            return self._internal_client
         if not settings.MINIO_ENDPOINT:
             raise ImageStorageError("Product image storage endpoint is not configured")
         if self._internal_client is None:
@@ -50,6 +70,8 @@ class ProductImageStorage:
         return self._internal_client
 
     def _public(self):
+        if settings.PRODUCT_IMAGE_S3_BUCKET:
+            return self._internal()
         if not settings.MINIO_PUBLIC_ENDPOINT:
             raise ImageStorageError("Public product image endpoint is not configured")
         if self._public_client is None:
@@ -57,7 +79,8 @@ class ProductImageStorage:
         return self._public_client
 
     async def ensure_bucket(self) -> None:
-        if self._ready:
+        # The EKS bucket, policy, and CORS are managed outside the application.
+        if settings.PRODUCT_IMAGE_S3_BUCKET or self._ready:
             return
         async with self._lock:
             if self._ready:
@@ -138,10 +161,10 @@ class ProductImageStorage:
         await self.ensure_bucket()
         try:
             return await asyncio.to_thread(
-                self._public().generate_presigned_url,
+                self._sign_upload,
                 "put_object",
                 Params={
-                    "Bucket": settings.MINIO_BUCKET,
+                    "Bucket": self._bucket,
                     "Key": object_key,
                     "ContentType": content_type,
                     "ContentLength": file_size,
@@ -151,6 +174,9 @@ class ProductImageStorage:
         except (BotoCoreError, ClientError, ImageStorageError) as error:
             logger.exception("Failed to create a product image upload URL")
             raise ImageStorageError("Could not prepare image upload") from error
+
+    def _sign_upload(self, operation: str, **kwargs) -> str:
+        return self._public().generate_presigned_url(operation, **kwargs)
 
     async def verify_uploaded_image(
         self, object_key: str, content_type: str, expected_size: int
@@ -174,7 +200,7 @@ class ProductImageStorage:
     ) -> None:
         client = self._internal()
         try:
-            metadata = client.head_object(Bucket=settings.MINIO_BUCKET, Key=object_key)
+            metadata = client.head_object(Bucket=self._bucket, Key=object_key)
         except ClientError as error:
             code = error.response.get("Error", {}).get("Code")
             if code in {"404", "NoSuchKey", "NotFound"}:
@@ -188,7 +214,7 @@ class ProductImageStorage:
             raise InvalidImageUpload("Uploaded image content type does not match")
 
         response = client.get_object(
-            Bucket=settings.MINIO_BUCKET,
+            Bucket=self._bucket,
             Key=object_key,
             Range="bytes=0-11",
         )
@@ -205,7 +231,7 @@ class ProductImageStorage:
         try:
             await asyncio.to_thread(
                 self._internal().delete_object,
-                Bucket=settings.MINIO_BUCKET,
+                Bucket=self._bucket,
                 Key=object_key,
             )
         except (BotoCoreError, ClientError, ImageStorageError) as error:
@@ -213,11 +239,15 @@ class ProductImageStorage:
             raise ImageStorageError("Could not delete product image") from error
 
     def public_url(self, object_key: str) -> str:
+        key = quote(object_key, safe="/")
+        if settings.PRODUCT_IMAGE_S3_BUCKET:
+            bucket = settings.PRODUCT_IMAGE_S3_BUCKET
+            region = settings.PRODUCT_IMAGE_S3_REGION
+            return f"https://{bucket}.s3.{region}.amazonaws.com/{key}"
         if not settings.MINIO_PUBLIC_ENDPOINT:
             raise ImageStorageError("Public product image endpoint is not configured")
         endpoint = settings.MINIO_PUBLIC_ENDPOINT.rstrip("/")
         bucket = quote(settings.MINIO_BUCKET, safe="")
-        key = quote(object_key, safe="/")
         return f"{endpoint}/{bucket}/{key}"
 
 

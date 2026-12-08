@@ -10,6 +10,8 @@ nameOverride: ""
 fullnameOverride: "inventory-service"
 
 productImages:
+  s3Bucket: ""
+  s3Region: "us-east-1"
   endpoint: ""
   publicEndpoint: ""
   bucket: "product-images"
