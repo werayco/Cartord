@@ -48,28 +48,27 @@ spec:
             - name: http
               containerPort: {{ .Values.service.port }}
               protocol: TCP
-          {{- with .Values.env }}
           env:
+            {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- if .Values.productImages.s3Bucket }}
+            - name: PRODUCT_IMAGE_S3_BUCKET
+              value: {{ .Values.productImages.s3Bucket | quote }}
+            - name: PRODUCT_IMAGE_S3_REGION
+              value: {{ .Values.productImages.s3Region | quote }}
+            - name: AWS_EC2_METADATA_DISABLED
+              value: "true"
+            {{- else }}
             - name: MINIO_ENDPOINT
-              value: {{ $.Values.productImages.endpoint | quote }}
+              value: {{ .Values.productImages.endpoint | quote }}
             - name: MINIO_PUBLIC_ENDPOINT
-              value: {{ $.Values.productImages.publicEndpoint | quote }}
+              value: {{ .Values.productImages.publicEndpoint | quote }}
             - name: MINIO_BUCKET
-              value: {{ $.Values.productImages.bucket | quote }}
+              value: {{ .Values.productImages.bucket | quote }}
             - name: MINIO_CORS_ORIGINS
-              value: {{ $.Values.productImages.corsOrigins | quote }}
-          {{- else }}
-          env:
-            - name: MINIO_ENDPOINT
-              value: {{ $.Values.productImages.endpoint | quote }}
-            - name: MINIO_PUBLIC_ENDPOINT
-              value: {{ $.Values.productImages.publicEndpoint | quote }}
-            - name: MINIO_BUCKET
-              value: {{ $.Values.productImages.bucket | quote }}
-            - name: MINIO_CORS_ORIGINS
-              value: {{ $.Values.productImages.corsOrigins | quote }}
-          {{- end }}
+              value: {{ .Values.productImages.corsOrigins | quote }}
+            {{- end }}
           {{- with .Values.envFrom }}
           envFrom:
             {{- toYaml . | nindent 12 }}

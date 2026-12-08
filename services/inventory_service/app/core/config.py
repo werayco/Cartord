@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     AUTH_BASE_URL: str = "http://auth_service:9001"
 
     OTEL_EXPORTER_OTLP_ENDPOINT: str = "http://otel-collector:4317"
+    PRODUCT_IMAGE_S3_BUCKET: str = ""
+    PRODUCT_IMAGE_S3_REGION: str = "us-east-1"
     MINIO_ENDPOINT: str = ""
     MINIO_PUBLIC_ENDPOINT: str = ""
     MINIO_ACCESS_KEY: str = ""
