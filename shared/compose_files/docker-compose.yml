@@ -168,7 +168,6 @@ services:
     image: glitchtip/glitchtip:latest
     container_name: cartord-gweb
     restart: unless-stopped
-    command: sh -c "./manage.py migrate && ./bin/start.sh"
     depends_on:
       postgres:
         condition: service_healthy
@@ -180,23 +179,6 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/glitchtip
     ports:
       - "8080:8000"
-    networks:
-      - mynet
-
-  glitchtip-worker:
-    image: glitchtip/glitchtip:latest
-    container_name: cartord-gwork
-    restart: unless-stopped
-    command: ./bin/run-celery-with-beat.sh
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    env_file:
-      - ./.env
-    environment:
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/glitchtip
     networks:
       - mynet
 
