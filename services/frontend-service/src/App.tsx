@@ -46,10 +46,7 @@ const sellerNav: NavItem[] = [
   { to: "/seller", label: "Overview", icon: "layout", end: true },
   { to: "/seller/products", label: "Products", icon: "package" },
   { to: "/seller/inventory", label: "Inventory", icon: "store" },
-  { to: "/seller/orders", label: "Orders", icon: "clipboard" },
-  { to: "/seller/analytics", label: "Sales analytics", icon: "chart" },
   { to: "/seller/wallet", label: "Wallet", icon: "wallet" },
-  { to: "/seller/notifications", label: "Notifications", icon: "bell" },
   { to: "/seller/profile", label: "Store & profile", icon: "user" },
 ];
 

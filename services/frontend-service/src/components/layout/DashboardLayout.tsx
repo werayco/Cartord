@@ -91,14 +91,14 @@ export function DashboardLayout({ variant, nav }: { variant: Variant; nav: NavIt
           </button>
           <div className="ml-auto flex items-center gap-3">
             {variant !== "admin" && (
-              <>
-                <Link to="/shop" className="hidden rounded-full p-2 hover:bg-ink/5 sm:block" aria-label="Browse products">
-                  <Icon name="search" size={20} />
-                </Link>
-                <Link to={`/${variant}/notifications`} className="rounded-full p-2 hover:bg-ink/5" aria-label="Notifications">
-                  <Icon name="bell" size={20} />
-                </Link>
-              </>
+              <Link to="/shop" className="hidden rounded-full p-2 hover:bg-ink/5 sm:block" aria-label="Browse products">
+                <Icon name="search" size={20} />
+              </Link>
+            )}
+            {variant === "buyer" && (
+              <Link to="/buyer/notifications" className="rounded-full p-2 hover:bg-ink/5" aria-label="Notifications">
+                <Icon name="bell" size={20} />
+              </Link>
             )}
             <span className={`hidden rounded-full px-2.5 py-1 text-xs font-bold sm:inline ${t.badge}`}>{t.label}</span>
             <span className="flex items-center gap-2 text-sm font-semibold">

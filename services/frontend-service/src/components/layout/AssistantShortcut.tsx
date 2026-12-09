@@ -3,10 +3,10 @@ import { useAuth } from "../../context/AuthContext";
 import { Icon } from "../ui/Icon";
 
 export function AssistantShortcut() {
-  const { status } = useAuth();
+  const { status, role } = useAuth();
   const location = useLocation();
 
-  if (status !== "authed" || location.pathname === "/chat") return null;
+  if (status !== "authed" || role !== "buyer" || location.pathname === "/chat") return null;
 
   return (
     <Link

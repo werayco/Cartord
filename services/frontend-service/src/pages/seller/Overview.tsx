@@ -5,7 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useAsync } from "../../hooks/useAsync";
 import { LinkButton } from "../../components/ui/Button";
 import { PageHeader, StatCard } from "../../components/ui/StatCard";
-import { ErrorState, GapNotice } from "../../components/ui/feedback";
+import { ErrorState } from "../../components/ui/feedback";
 import { StockBadge } from "../../components/ProductCard";
 import { money } from "../../lib/format";
 
@@ -56,12 +56,6 @@ export default function SellerOverview() {
           </div>
         )}
       </section>
-
-      <div className="mt-8">
-        <GapNotice title="orders, revenue and sales analytics">
-          There is no endpoint that lists a seller's orders or reports revenue by period, so those tiles aren't shown. The wallet balance above is the only sales figure the backend exposes.
-        </GapNotice>
-      </div>
     </>
   );
 }

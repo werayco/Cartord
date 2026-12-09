@@ -68,75 +68,77 @@ export default function Shop() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <h1 className="text-3xl font-extrabold tracking-tight">{query ? `Results for “${query}”` : "All products"}</h1>
+    <div className="bg-white">
+      <div className="mx-auto max-w-[96rem] px-4 py-8 sm:px-6 lg:px-10">
+        <h1 className="text-3xl font-extrabold tracking-tight">{query ? `Results for “${query}”` : "All products"}</h1>
 
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <form onSubmit={submit} role="search" className="relative min-w-[16rem] flex-1">
-          <Icon name="search" size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-ink/40" />
-          <input value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Search products" placeholder="Search products" className="field rounded-full pl-10" />
-        </form>
-        <label className="flex items-center gap-2 text-sm font-semibold">
-          <input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} className="h-4 w-4 accent-brand-600" />
-          In stock only
-        </label>
-        <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort products" className="field w-auto rounded-full">
-          <option value="relevance">Best match</option>
-          <option value="price-asc">Price: low to high</option>
-          <option value="price-desc">Price: high to low</option>
-        </select>
-      </div>
+        <div className="mt-5 flex flex-wrap items-center gap-3 border-b border-ink/10 pb-5">
+          <form onSubmit={submit} role="search" className="relative w-full sm:w-auto sm:min-w-64">
+            <Icon name="search" size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-ink/40" />
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Search products" placeholder="Search products" className="field rounded-full pl-10" />
+          </form>
+          <label className={`flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2.5 text-sm font-semibold ${inStockOnly ? "border-brand-700 bg-brand-50 text-brand-900" : "border-ink/15 hover:border-ink/40"}`}>
+            <input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} className="h-4 w-4 accent-brand-600" />
+            In stock only
+          </label>
+          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort products" className="field ml-auto w-auto rounded-full">
+            <option value="relevance">Best match</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+          </select>
+        </div>
 
-      <div className="mt-8">
-        {error ? (
-          <ErrorState message={error} onRetry={reload} />
-        ) : loading ? (
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {Array.from({ length: 10 }, (_, i) => (
-              <Skeleton key={i} className="h-64" />
-            ))}
-          </div>
-        ) : items.length === 0 ? (
-          <EmptyState
-            icon="search"
-            title="Nothing matched"
-            action={query ? <Button variant="outline" onClick={() => setQueryParam("")}>Clear search</Button> : undefined}
-          >
-            {query ? "Try a different word, or ask the AI assistant to help you find it." : "No products have been listed yet."}
-          </EmptyState>
-        ) : (
-          <>
-            <p className="mb-4 text-sm text-ink/60">
-              Showing {start + 1}–{start + pageItems.length} of {items.length} product{items.length === 1 ? "" : "s"}
-            </p>
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {pageItems.map((p) => (
-                <ProductCard key={p.sku} product={p} />
+        <div className="mt-8">
+          {error ? (
+            <ErrorState message={error} onRetry={reload} />
+          ) : loading ? (
+            <div className="grid grid-cols-2 gap-x-4 gap-y-9 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">
+              {Array.from({ length: 8 }, (_, i) => (
+                <Skeleton key={i} className="aspect-[11/12]" />
               ))}
             </div>
-            {totalPages > 1 && (
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <Button
-                  variant="outline"
-                  disabled={currentPage <= 1}
-                  onClick={() => goToPage(currentPage - 1)}
-                >
-                  Previous
-                </Button>
-                <p className="text-sm font-semibold text-ink/70">
-                  Page {currentPage} of {totalPages}
-                </p>
-                <Button
-                  variant="outline"
-                  disabled={currentPage >= totalPages}
-                  onClick={() => goToPage(currentPage + 1)}
-                >
-                  Next
-                </Button>
+          ) : items.length === 0 ? (
+            <EmptyState
+              icon="search"
+              title="Nothing matched"
+              action={query ? <Button variant="outline" onClick={() => setQueryParam("")}>Clear search</Button> : undefined}
+            >
+              {query ? "Try a different word, or ask the AI assistant to help you find it." : "No products have been listed yet."}
+            </EmptyState>
+          ) : (
+            <>
+              <p className="mb-4 text-sm text-ink/60">
+                Showing {start + 1}–{start + pageItems.length} of {items.length} product{items.length === 1 ? "" : "s"}
+              </p>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-9 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">
+                {pageItems.map((p) => (
+                  <ProductCard key={p.sku} product={p} catalogue />
+                ))}
               </div>
-            )}
-          </>
-        )}
+              {totalPages > 1 && (
+                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                  <Button
+                    variant="outline"
+                    disabled={currentPage <= 1}
+                    onClick={() => goToPage(currentPage - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <p className="text-sm font-semibold text-ink/70">
+                    Page {currentPage} of {totalPages}
+                  </p>
+                  <Button
+                    variant="outline"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => goToPage(currentPage + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

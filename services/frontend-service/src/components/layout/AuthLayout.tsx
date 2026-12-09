@@ -1,46 +1,37 @@
-import { Link, Outlet } from "react-router-dom";
+import { Outlet } from "react-router-dom";
 import { Logo } from "../Logo";
-import { Icon } from "../ui/Icon";
+import { Icon, type IconName } from "../ui/Icon";
+
+const highlights: { icon: IconName; text: string }[] = [
+  { icon: "store", text: "Find products from independent sellers" },
+  { icon: "chat", text: "Compare options with the Cartord assistant" },
+  { icon: "package", text: "Manage listings and stock from your dashboard" },
+];
 
 export function AuthLayout() {
   return (
-    <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <aside className="relative hidden overflow-hidden bg-brand-800 p-10 text-white lg:flex lg:flex-col">
-        <Logo dark />
-        <div className="mt-auto max-w-md pb-10">
-          <h2 className="text-4xl font-extrabold leading-tight tracking-tight">
+    <div className="flex min-h-screen flex-col bg-white">
+      <header className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-10">
+        <Logo />
+      </header>
+      <main className="mx-auto grid w-full max-w-7xl flex-1 items-center gap-10 px-4 pb-12 pt-4 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-10 lg:py-10">
+        <aside className="landing-preview hidden rounded-[2rem] border border-brand-100 p-10 lg:block xl:p-14">
+          <h2 className="text-balance text-5xl font-medium leading-[1.1] tracking-[-0.05em]">
             Shop smarter.
-            <br />
-            Sell better.
+            <span className="block font-extrabold text-brand-700">Sell better.</span>
           </h2>
-          <p className="mt-4 text-white/75">
-            Discover independent sellers, ask the AI assistant what to buy, and manage your store from one place.
-          </p>
-          <ul className="mt-8 space-y-3 text-sm">
-            {[
-              ["shield", "Sign-in secured with signed access tokens"],
-              ["chat", "An AI assistant that knows the catalogue"],
-              ["store", "Seller tools for products and stock"],
-            ].map(([icon, text]) => (
-              <li key={text} className="flex items-center gap-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-lime-400 text-ink">
-                  <Icon name={icon as "shield"} size={16} />
+          <ul className="mt-8 space-y-2.5">
+            {highlights.map(({ icon, text }) => (
+              <li key={icon} className="flex items-center gap-3 rounded-full border border-white bg-white/80 p-1.5 pr-4 text-sm font-semibold">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-100 text-brand-800">
+                  <Icon name={icon} size={17} />
                 </span>
                 {text}
               </li>
             ))}
           </ul>
-        </div>
-        <div aria-hidden="true" className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand-600/50" />
-        <div aria-hidden="true" className="absolute -bottom-32 -right-10 h-72 w-72 rounded-full bg-brand-700/70" />
-      </aside>
-      <main className="flex items-center justify-center bg-cream px-4 py-10 sm:px-8">
-        <div className="w-full max-w-md">
-          <div className="mb-8 flex justify-center lg:hidden">
-            <Link to="/" aria-label="Cartord home" className="inline-flex">
-              <img src="/cartord-logo-alone.png" alt="" className="h-10 w-auto" />
-            </Link>
-          </div>
+        </aside>
+        <div className="landing-entrance mx-auto w-full max-w-md">
           <Outlet />
         </div>
       </main>

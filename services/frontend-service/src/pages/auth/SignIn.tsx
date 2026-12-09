@@ -42,7 +42,7 @@ export function RoleTabs<T extends string>({
   options: Array<{ id: T; label: string }>;
 }) {
   return (
-    <div role="tablist" className="grid rounded-full bg-ink/5 p-1" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
+    <div role="tablist" className="grid rounded-full border border-ink/10 bg-cream p-1" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
       {options.map((o) => (
         <button
           key={o.id}
@@ -50,7 +50,7 @@ export function RoleTabs<T extends string>({
           type="button"
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
-          className={`rounded-full py-2 text-sm font-semibold transition-colors ${value === o.id ? "bg-brand-600 text-white shadow-sm" : "text-ink/70 hover:text-ink"}`}
+          className={`rounded-full py-2 text-sm font-semibold transition-colors ${value === o.id ? "bg-white text-ink shadow-sm" : "text-ink/70 hover:text-ink"}`}
         >
           {o.label}
         </button>
@@ -93,9 +93,9 @@ export default function SignIn() {
   };
 
   return (
-    <div className="card p-6 sm:p-8">
-      <h1 className="text-2xl font-extrabold tracking-tight">Welcome back</h1>
-      <p className="mt-1 text-sm text-ink/60">Sign in to continue your shopping journey.</p>
+    <div className="rounded-[1.75rem] border border-ink/10 bg-white p-5 shadow-card sm:p-8">
+      <h1 className="text-3xl font-extrabold tracking-tight">Welcome back</h1>
+      <p className="mt-1 text-sm text-ink/60">Sign in to your buyer or seller account.</p>
 
       <div className="mt-6 space-y-4">
         <RoleTabs value={role} onChange={setRole} options={roles} />
@@ -107,7 +107,7 @@ export default function SignIn() {
             <Link to="/forgot-password" className="font-semibold text-brand-700 hover:underline">Forgot password?</Link>
           </div>
           <InlineError message={apiError} />
-          <Button type="submit" size="lg" className="w-full" loading={busy}>Sign in</Button>
+          <Button type="submit" size="lg" className="w-full !bg-ink hover:!bg-brand-800" loading={busy}>Sign in</Button>
         </form>
       </div>
       <p className="mt-6 text-center text-sm text-ink/60">
