@@ -12,13 +12,13 @@ import { initials } from "../../lib/format";
 
 export default function BuyerProfile() {
   const { user, reloadUser } = useAuth();
-  const [form, setForm] = useState({ name: "", email: "", shipping_address: "" });
+  const [form, setForm] = useState({ name: "", email: "", shipping_address: "", phone_number: "", profile_picture_url: "" });
   const [errors, setErrors] = useState<Errors>({});
   const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (user) setForm({ name: user.name, email: user.email, shipping_address: user.shipping_address ?? "" });
+    if (user) setForm({ name: user.name, email: user.email, shipping_address: user.shipping_address ?? "", phone_number: user.phone_number ?? "", profile_picture_url: user.profile_picture_url ?? "" });
   }, [user]);
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -32,6 +32,8 @@ export default function BuyerProfile() {
     if (form.name !== user.name) patch.name = form.name.trim();
     if (form.email !== user.email) patch.email = form.email.trim();
     if (form.shipping_address !== (user.shipping_address ?? "")) patch.shipping_address = form.shipping_address.trim();
+    if (form.phone_number !== (user.phone_number ?? "")) patch.phone_number = form.phone_number.trim();
+    if (form.profile_picture_url !== (user.profile_picture_url ?? "")) patch.profile_picture_url = form.profile_picture_url.trim();
     if (Object.keys(patch).length === 0) return setMsg({ ok: "Nothing to update." });
     setBusy(true);
     setMsg({});
@@ -52,7 +54,7 @@ export default function BuyerProfile() {
       <div className="grid gap-6 xl:grid-cols-2">
         <form onSubmit={submit} className="card space-y-4 p-6" noValidate>
           <div className="flex items-center gap-4">
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-xl font-bold text-white">{initials(user?.name || "?")}</span>
+            {form.profile_picture_url ? <img src={form.profile_picture_url} alt="Profile" className="h-16 w-16 rounded-full object-cover" /> : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-xl font-bold text-white">{initials(user?.name || "?")}</span>}
             <div>
               <p className="font-bold">{user?.name}</p>
               <p className="text-sm text-ink/60">@{user?.username}</p>
@@ -62,13 +64,14 @@ export default function BuyerProfile() {
           <Input label="Email address" type="email" value={form.email} onChange={set("email")} error={errors.email} />
           <Input label="Username" value={user?.username ?? ""} disabled hint="Your username is your sign-in name and can't be changed here." readOnly />
           <Input label="Shipping address" value={form.shipping_address} onChange={set("shipping_address")} error={errors.shipping_address} />
+          <Input label="Phone number" type="tel" value={form.phone_number} onChange={set("phone_number")} />
+          <Input label="Profile picture URL" type="url" value={form.profile_picture_url} onChange={set("profile_picture_url")} hint="Use a hosted image URL." />
           <InlineError message={msg.err} />
           <InlineSuccess message={msg.ok} />
           <Button type="submit" loading={busy}>Save changes</Button>
         </form>
         <div className="space-y-6">
           <ChangePasswordCard />
-          <GapNotice title="profile picture and phone number">The auth service stores name, email, username and shipping address only. Profile pictures and phone numbers need new fields.</GapNotice>
         </div>
       </div>
     </>

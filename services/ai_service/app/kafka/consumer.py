@@ -22,6 +22,16 @@ _TOKEN_RE = re.compile(r'"access_token"\s*:\s*"[^"]*"')
 _bg_tasks: set[asyncio.Task] = set()
 
 
+def _mapping(value):
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, list):
+        for item in reversed(value):
+            if isinstance(item, dict):
+                return item
+    return {}
+
+
 def _redact(value_bytes) -> str | None:
     if not value_bytes:
         return None
@@ -149,6 +159,7 @@ class KafkaConsumer:
             ):
                 logger.info(f"Received stream mode: {mode}, data: {data}")
                 if mode == "custom":
+                    data = _mapping(data)
                     await redis_client.publish(
                         channel,
                         json.dumps(
@@ -184,6 +195,7 @@ class KafkaConsumer:
                 elif mode == "updates":
                     logger.info("the astream returned a 'updates' stream mode")
                     logger.info(f"the data is {data}")
+                    data = _mapping(data)
                     if "__interrupt__" in data:
                         interrupt_obj = data["__interrupt__"][0]
                         value = interrupt_obj.value

@@ -63,7 +63,7 @@ function groupHistory(chats: Conversation[]) {
 const newConversation = (): Conversation => ({ id: uid(), title: "New chat", updatedAt: Date.now(), messages: [] });
 
 export default function ChatPage() {
-  const { user, role } = useAuth();
+  const { user, role, logout } = useAuth();
   const [chats, setChats] = usePersisted<Conversation[]>(user ? `cartord.${user.username}.chats` : null, []);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -384,7 +384,7 @@ export default function ChatPage() {
   };
 
   const list = (
-    <div className="flex h-full min-h-0 flex-col rounded-2xl bg-surface p-3">
+    <div className="chat-sidebar-panel flex h-full min-h-0 flex-col rounded-2xl bg-surface p-3">
       <div className="flex items-center justify-between gap-2 px-1 py-2">
         <Logo to={homeFor(role)} />
         <button type="button" onClick={() => setSidebar(false)} className="rounded-md p-2 hover:bg-ink/5 lg:hidden" aria-label="Close chats">
@@ -419,17 +419,20 @@ export default function ChatPage() {
           </div>
         ))}
       </nav>
+      <button type="button" onClick={logout} className="mt-3 flex items-center gap-2 rounded-lg border-t border-ink/10 px-2 pt-3 text-sm font-semibold text-ink/70 hover:bg-ink/5 hover:text-ink">
+        <Icon name="logout" size={16} /> Log out
+      </button>
     </div>
   );
 
   return (
-    <RouteContent className="fluid-backdrop flex h-dvh w-full overflow-hidden bg-canvas">
+    <RouteContent className="chat-reference fluid-backdrop flex h-dvh w-full overflow-hidden bg-canvas">
       <aside id="chat-sidebar" aria-hidden={collapsed} {...(collapsed && { inert: "" })} data-collapsed={collapsed} className="chat-sidebar sidebar-clip hidden shrink-0 lg:block">
         <div className="h-full w-48 p-2">{list}</div>
       </aside>
       <SidebarDrawer open={sidebar} label="Chats" onClose={() => setSidebar(false)}>{list}</SidebarDrawer>
 
-      <section className="flex min-w-0 flex-1 flex-col bg-[radial-gradient(ellipse_at_45%_85%,var(--chat-glow),transparent_75%)]">
+      <section className="chat-reference-main relative flex min-w-0 flex-1 flex-col bg-[radial-gradient(ellipse_at_45%_85%,var(--chat-glow),transparent_75%)]">
         <header className="flex items-center gap-2 px-2 py-3 sm:px-4">
           <button type="button" className="rounded-lg p-2 hover:bg-ink/5 lg:hidden" onClick={() => setSidebar(true)} aria-label="Open chats" aria-expanded={sidebar}>
             <Icon name="menu" size={20} />
@@ -460,11 +463,6 @@ export default function ChatPage() {
                 <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-surface text-ink/70"><Icon name="chat" size={26} /></span>
                 <h2 className="mt-4 text-xl font-semibold">How can I help you shop?</h2>
                 <p className="mt-1 text-sm text-ink/60">Ask about products, compare options, or get answers about orders and returns.</p>
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  {["Show me products under ₦50,000", "How do I return an item?", "Recommend a gift for a photographer"].map((s) => (
-                    <button key={s} onClick={() => setDraft(s)} className="rounded-full border border-ink/10 bg-surface px-3 py-1.5 text-sm hover:border-ink/40">{s}</button>
-                  ))}
-                </div>
               </div>
             )}
             {active?.messages.map((m) => (
@@ -516,8 +514,8 @@ export default function ChatPage() {
           </div>
         </div>
 
-        <div className="px-2 pb-2 pt-2 sm:px-5">
-          <form onSubmit={send} className="mx-auto max-w-3xl rounded-2xl border border-ink/10 bg-surface p-2.5">
+        <div className={`px-2 pb-2 pt-2 sm:px-5 ${!active || active.messages.length === 0 ? "chat-composer-empty" : ""}`}>
+          <form onSubmit={send} className="chat-composer mx-auto max-w-3xl rounded-2xl border border-ink/10 bg-surface p-2.5">
             <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -537,6 +535,13 @@ export default function ChatPage() {
               </button>
             </div>
           </form>
+          {(!active || active.messages.length === 0) && (
+            <div className="mx-auto mt-4 flex max-w-3xl flex-wrap justify-center gap-2">
+              {["Show me products under ₦50,000", "How do I return an item?", "Recommend a gift for a photographer"].map((s) => (
+                <button key={s} onClick={() => setDraft(s)} className="rounded-full border border-ink/10 bg-surface px-3 py-1.5 text-sm hover:border-ink/40">{s}</button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </RouteContent>

@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { GapNotice } from "../../components/ui/feedback";
 import { useState } from "react";
 import { request } from "../../api/http";
-import { config } from "../../config/env";
 
 interface Props {
   title: string;
@@ -38,7 +37,7 @@ function PasswordResetForm() {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setLoading(true); setError(null); setMessage(null);
     try {
-      const result = await request<{ message: string }>(`${config.services.auth}/api/v1/auth/request-password-reset`, { method: "POST", body: { email } });
+      const result = await request<{ message: string }>("auth", "/api/v1/auth/request-password-reset", { method: "POST", body: { email }, auth: false });
       setMessage(result.message);
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to request a password reset."); }
     finally { setLoading(false); }

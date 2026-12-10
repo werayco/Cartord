@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     CIRCUIT_BREAKER_TIMEOUT_DURATION: int = 30
     CIRCUIT_BREAKER_FAIL_MAX: int = 5
 
+    LLM_PROVIDER: str = "gemini"
+
     class Config:
         env_file = ".env"
 

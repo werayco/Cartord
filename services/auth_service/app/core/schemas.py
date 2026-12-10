@@ -77,6 +77,8 @@ class SellerOut(BaseModel):
     name: str
     username: str
     role: str
+    phone_number: str | None = None
+    profile_picture_url: str | None = None
     model_config = {"from_attributes": True}
 
 
@@ -92,6 +94,8 @@ class BuyerOut(BaseModel):
     username: str
     name: str
     shipping_address: str | None
+    phone_number: str | None = None
+    profile_picture_url: str | None = None
     id: UUID
 
 
@@ -100,6 +104,8 @@ class UpdateUser(BaseModel):
     name: str | None = None
     username: str | None = None
     shipping_address: str | None = None
+    phone_number: str | None = None
+    profile_picture_url: str | None = None
 
 
 class UserCountResponse(BaseModel):

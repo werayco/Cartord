@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.db.session import Base, engine
 from app.kafka.consumer import kafka_manager
 from app.routers.document import router as document_router
+from app.routers.readiness import router as readiness_router
 from app.routers.conversation import router as conversation_router
 from app.routers.websocket_router import router as chat_router
 from app.services.ingest_internal_data import ingest_internal_data
@@ -59,3 +60,5 @@ async def root():
 app.include_router(document_router)
 app.include_router(chat_router)
 app.include_router(conversation_router)
+app.include_router(readiness_router)
+

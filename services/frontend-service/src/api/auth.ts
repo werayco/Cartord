@@ -36,7 +36,7 @@ export const authApi = {
     return normalizeUser(await request("auth", `${base}/${seg(role)}/me`));
   },
 
-  updateBuyer: (patch: Partial<Pick<SessionUser, "name" | "email" | "username" | "shipping_address">>) =>
+  updateBuyer: (patch: Partial<Pick<SessionUser, "name" | "email" | "username" | "shipping_address" | "phone_number" | "profile_picture_url">>) =>
     request("auth", `${base}/buyer/update`, { method: "PATCH", body: patch }),
 
   changePassword: (role: Role, old_password: string, new_password: string) =>
