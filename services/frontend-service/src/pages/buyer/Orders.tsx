@@ -10,7 +10,7 @@ import { formatDate, humanize, money } from "../../lib/format";
 
 const STATUS_STYLE: Record<string, string> = {
   pending: "bg-amber-100 text-amber-900",
-  confirmed: "bg-brand-50 text-brand-800",
+  confirmed: "bg-brand-50 text-accent",
   shipped: "bg-sky-100 text-sky-900",
   delivered: "bg-lime-100 text-lime-900",
   cancelled: "bg-ink/10 text-ink/60",
@@ -88,7 +88,7 @@ export default function BuyerOrders() {
           <Skeleton className="h-24" />
         </div>
       ) : records.length === 0 ? (
-        <EmptyState icon="package" title="No orders yet" action={<Link to="/shop" className="text-sm font-semibold text-brand-700 hover:underline">Start shopping</Link>}>
+        <EmptyState icon="package" title="No orders yet" action={<Link to="/shop" className="text-sm font-semibold text-accent hover:underline">Start shopping</Link>}>
           When you check out, each order will show up here with its status.
         </EmptyState>
       ) : (

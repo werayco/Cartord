@@ -68,49 +68,55 @@ export default function Shop() {
   };
 
   return (
-    <div className="bg-white">
-      <div className="mx-auto max-w-[96rem] px-4 py-8 sm:px-6 lg:px-10">
-        <h1 className="text-3xl font-extrabold tracking-tight">{query ? `Results for “${query}”` : "All products"}</h1>
-
-        <div className="mt-5 flex flex-wrap items-center gap-3 border-b border-ink/10 pb-5">
-          <form onSubmit={submit} role="search" className="relative w-full sm:w-auto sm:min-w-64">
-            <Icon name="search" size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-ink/40" />
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Search products" placeholder="Search products" className="field rounded-full pl-10" />
+    <div className="relative isolate landing-bubbles">
+      <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
+        <header className="mx-auto max-w-3xl py-10 text-center sm:py-14">
+          <h1 className="break-words text-4xl font-medium leading-tight tracking-[-0.055em] sm:text-6xl">
+            {query ? <>Results for <span className="landing-accent">“{query}”</span></> : <>Shop the <span className="landing-accent">marketplace</span></>}
+          </h1>
+          {!query && <p className="mt-3 text-base landing-muted sm:text-lg">Browse products from independent sellers.</p>}
+          <form onSubmit={submit} role="search" className="mx-auto mt-6 flex max-w-xl items-center gap-2 rounded-full border landing-border landing-surface p-1.5 shadow-card focus-within:ring-2 focus-within:ring-brand-500/30 sm:p-2">
+            <Icon name="search" size={19} className="ml-2 shrink-0 landing-accent sm:ml-3" />
+            <input type="search" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Search products" placeholder="Search for products" className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm landing-placeholder" />
+            <button type="submit" className="shrink-0 rounded-full landing-secondary px-4 py-2.5 text-sm font-semibold transition-colors sm:px-6">Search</button>
           </form>
-          <label className={`flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2.5 text-sm font-semibold ${inStockOnly ? "border-brand-700 bg-brand-50 text-brand-900" : "border-ink/15 hover:border-ink/40"}`}>
+        </header>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border landing-border landing-soft px-3 py-2.5 sm:px-4">
+          <p role="status" className="basis-full text-sm landing-muted sm:mr-auto sm:basis-auto">
+            {loading ? "Loading products…" : error ? "Products unavailable" : items.length ? `Showing ${start + 1}–${start + pageItems.length} of ${items.length} ${items.length === 1 ? "product" : "products"}` : "0 products"}
+          </p>
+          <label className="flex cursor-pointer items-center gap-2 rounded-full border landing-border landing-surface px-3 py-2 text-sm font-medium landing-hover">
             <input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} className="h-4 w-4 accent-brand-600" />
             In stock only
           </label>
-          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort products" className="field ml-auto w-auto rounded-full">
+          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort products" className="max-w-full rounded-full border landing-border landing-surface px-3 py-2 text-sm landing-text">
             <option value="relevance">Best match</option>
             <option value="price-asc">Price: low to high</option>
             <option value="price-desc">Price: high to low</option>
           </select>
         </div>
 
-        <div className="mt-8">
+        <div className="mt-5">
           {error ? (
             <ErrorState message={error} onRetry={reload} />
           ) : loading ? (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-9 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">
+            <div className="motion-enter grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
               {Array.from({ length: 8 }, (_, i) => (
-                <Skeleton key={i} className="aspect-[11/12]" />
+                <Skeleton key={i} className="aspect-[4/5] rounded-3xl landing-soft" />
               ))}
             </div>
           ) : items.length === 0 ? (
             <EmptyState
               icon="search"
-              title="Nothing matched"
-              action={query ? <Button variant="outline" onClick={() => setQueryParam("")}>Clear search</Button> : undefined}
+              title={data?.length ? "No products match your filters" : query ? "Nothing matched" : "No products yet"}
+              action={inStockOnly && data?.length ? <Button variant="outline" onClick={() => setInStockOnly(false)}>Show all stock levels</Button> : query ? <Button variant="outline" onClick={() => setQueryParam("")}>Clear search</Button> : undefined}
             >
-              {query ? "Try a different word, or ask the AI assistant to help you find it." : "No products have been listed yet."}
+              {data?.length ? "Turn off the stock filter to see more products." : query ? "Try a different word, or ask the AI assistant to help you find it." : "No products have been listed yet."}
             </EmptyState>
           ) : (
             <>
-              <p className="mb-4 text-sm text-ink/60">
-                Showing {start + 1}–{start + pageItems.length} of {items.length} product{items.length === 1 ? "" : "s"}
-              </p>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-9 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">
+              <div className="motion-enter grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
                 {pageItems.map((p) => (
                   <ProductCard key={p.sku} product={p} catalogue />
                 ))}
@@ -124,7 +130,7 @@ export default function Shop() {
                   >
                     Previous
                   </Button>
-                  <p className="text-sm font-semibold text-ink/70">
+                  <p className="text-sm font-semibold landing-muted">
                     Page {currentPage} of {totalPages}
                   </p>
                   <Button

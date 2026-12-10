@@ -6,7 +6,7 @@ import { formatDate, humanize, money } from "../../lib/format";
 
 const STATUS_STYLE: Record<string, string> = {
   pending: "bg-amber-100 text-amber-900",
-  confirmed: "bg-brand-50 text-brand-800",
+  confirmed: "bg-brand-50 text-accent",
   shipped: "bg-sky-100 text-sky-900",
   delivered: "bg-lime-100 text-lime-900",
   cancelled: "bg-ink/10 text-ink/60",
@@ -21,7 +21,7 @@ const markdownComponents: Components = {
     return (
       <a
         href={safe}
-        className="font-semibold text-brand-700 underline"
+        className="font-semibold text-accent underline"
         {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
       >
         {children}
@@ -43,7 +43,7 @@ const markdownComponents: Components = {
 
 export function AssistantMarkdown({ text }: { text: string }) {
   return (
-    <div className="rounded-2xl rounded-bl-sm bg-white px-4 py-2.5 text-sm shadow-card">
+    <div className="text-sm leading-relaxed">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
         {text}
       </ReactMarkdown>
@@ -53,10 +53,10 @@ export function AssistantMarkdown({ text }: { text: string }) {
 
 function ProductChoices({ items }: { items: ProductChoice[] }) {
   return (
-    <div className="overflow-hidden rounded-2xl bg-white shadow-card">
+    <div className="overflow-hidden rounded-2xl bg-surface shadow-card">
       {items.map((item) => (
         <div key={item.number} className="flex gap-3 border-b border-ink/10 px-4 py-3 last:border-b-0">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-800">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-accent">
             {item.number}
           </span>
           {item.imageUrl ? (
@@ -92,7 +92,7 @@ function YesNo({
         type="button"
         disabled={!onChoose}
         onClick={() => onChoose?.(card.yes)}
-        className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:cursor-default disabled:opacity-60"
+        className="action-primary rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:cursor-default disabled:opacity-60"
       >
         {card.yes}
       </button>
@@ -100,7 +100,7 @@ function YesNo({
         type="button"
         disabled={!onChoose}
         onClick={() => onChoose?.(card.no)}
-        className="rounded-full border border-ink/15 bg-white px-4 py-2 text-sm font-semibold text-ink hover:border-ink/30 disabled:cursor-default disabled:opacity-60"
+        className="rounded-full border border-ink/15 bg-surface px-4 py-2 text-sm font-semibold text-ink hover:border-ink/30 disabled:cursor-default disabled:opacity-60"
       >
         {card.no}
       </button>
@@ -110,7 +110,7 @@ function YesNo({
 
 function ShippingAddress({ card }: { card: Extract<ChatCard, { kind: "shipping_address" }> }) {
   return (
-    <div className="rounded-2xl bg-white px-4 py-3 shadow-card">
+    <div className="rounded-2xl bg-surface px-4 py-3 shadow-card">
       <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">Shipping address</p>
       <p className="mt-1 font-semibold">{card.shippingAddress}</p>
     </div>
@@ -119,7 +119,7 @@ function ShippingAddress({ card }: { card: Extract<ChatCard, { kind: "shipping_a
 
 function OrderSummary({ card }: { card: Extract<ChatCard, { kind: "order_summary" }> }) {
   return (
-    <div className="rounded-2xl bg-white px-4 py-3 shadow-card">
+    <div className="rounded-2xl bg-surface px-4 py-3 shadow-card">
       <div className="flex gap-3">
         {card.imageUrl ? (
           <img
@@ -144,7 +144,7 @@ function OrderSummary({ card }: { card: Extract<ChatCard, { kind: "order_summary
 
 function OrderHistory({ card }: { card: Extract<ChatCard, { kind: "order_history" }> }) {
   return (
-    <div className="overflow-hidden rounded-2xl bg-white text-sm shadow-card">
+    <div className="overflow-hidden rounded-2xl bg-surface text-sm shadow-card">
       <div className="grid grid-cols-3 gap-2 border-b border-ink/10 px-4 py-3">
         <div>
           <p className="text-xs text-ink/45">Orders</p>

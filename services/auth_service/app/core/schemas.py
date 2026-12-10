@@ -34,6 +34,10 @@ class ChangePasswordRequest(BaseModel):
     new_password: str
 
 
+class PasswordResetRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
 class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str

@@ -4,7 +4,7 @@ import { Button } from "./Button";
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="card flex flex-col items-start gap-3 border-red-200 bg-red-50/60 p-5">
+    <div role="alert" className="motion-enter card flex flex-col items-start gap-3 border-red-200 bg-red-50/60 p-5">
       <div className="flex items-center gap-2 font-semibold text-red-700">
         <Icon name="alert" /> Couldn't load this
       </div>
@@ -21,7 +21,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 export function InlineError({ message }: { message?: string | null }) {
   if (!message) return null;
   return (
-    <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+    <p role="alert" className="motion-enter rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
       {message}
     </p>
   );
@@ -30,7 +30,7 @@ export function InlineError({ message }: { message?: string | null }) {
 export function InlineSuccess({ message }: { message?: string | null }) {
   if (!message) return null;
   return (
-    <p role="status" className="rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-800">
+    <p role="status" className="motion-enter rounded-xl bg-brand-50 px-4 py-3 text-sm text-accent">
       {message}
     </p>
   );
@@ -48,7 +48,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="card flex flex-col items-center gap-3 px-6 py-12 text-center">
+    <div className="motion-enter card flex flex-col items-center gap-3 px-6 py-12 text-center">
       <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-600">
         <Icon name={icon} size={22} />
       </span>

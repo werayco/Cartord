@@ -22,12 +22,12 @@ export function ConfirmModal({ open, title, children, confirmLabel, onConfirm, o
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4" onClick={onClose}>
+    <div className="motion-fade fixed inset-0 z-50 flex items-center justify-center bg-fixed-ink/50 p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="card w-full max-w-md p-6"
+        className="motion-enter card w-full max-w-md p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-lg font-bold">{title}</h2>

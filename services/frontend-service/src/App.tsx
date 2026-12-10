@@ -34,11 +34,10 @@ import AdminProducts from "./pages/admin/Products";
 import AdminOrders from "./pages/admin/Orders";
 
 const buyerNav: NavItem[] = [
-  { to: "/buyer", label: "Dashboard", icon: "layout", end: true },
+  { to: "/buyer", label: "Overview", icon: "layout", end: true },
   { to: "/buyer/orders", label: "My Orders", icon: "clipboard" },
   { to: "/buyer/cart", label: "My Cart", icon: "cart" },
   { to: "/buyer/wishlist", label: "Wishlist", icon: "heart" },
-  { to: "/buyer/notifications", label: "Notifications", icon: "bell" },
   { to: "/buyer/profile", label: "Settings", icon: "settings" },
 ];
 
@@ -72,7 +71,7 @@ function NotFound() {
     <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
       <h1 className="text-3xl font-extrabold">Page not found</h1>
       <p className="text-ink/60">That address doesn't lead anywhere on Cartord.</p>
-      <Link to={role ? homeFor(role) : "/"} className="font-semibold text-brand-700 underline">Go back</Link>
+      <Link to={role ? homeFor(role) : "/"} className="font-semibold text-accent underline">Go back</Link>
     </div>
   );
 }
