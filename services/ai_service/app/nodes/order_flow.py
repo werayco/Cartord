@@ -22,7 +22,7 @@ slot_llm = ChatGroq(
     api_key=settings.LLM_API_KEY,
     temperature=0,
     max_tokens=512,
-).with_structured_output(OrderSlots)
+).with_structured_output(OrderSlots, method="json_mode")
 
 
 async def collect_order_details(
@@ -287,6 +287,7 @@ async def confirm_order(
 
 
 async def place_order_node(state: AgentState) -> Command[Literal["__end__"]]:
+    logger.info("place_order_node: starting order submission")
     writer = get_stream_writer()
     writer(
         {
@@ -296,15 +297,44 @@ async def place_order_node(state: AgentState) -> Command[Literal["__end__"]]:
         }
     )
     draft = dict(state.get("order_draft") or {})
+    logger.info(
+        "place_order_node: order draft prepared sku=%s quantity=%s has_delivery_address=%s",
+        draft.get("sku"),
+        draft.get("quantity"),
+        bool(draft.get("delivery_address_id")),
+    )
     idempotency_key = str(uuid4())
     url = f"{settings.ORDER_BASE_URL}/api/v1/order/place/{idempotency_key}"
     payload = [{"sku": draft["sku"], "quantity": draft["quantity"]}]
     if draft.get("delivery_address_id"):
         payload[0]["delivery_address_id"] = draft["delivery_address_id"]
 
-    result = await call_service(
-        "POST", url, state["user_id"], "orders:write", json=payload
+    logger.info(
+        "place_order_node: calling order service url=%s user_id=%s payload=%s",
+        url,
+        state.get("user_id"),
+        payload,
     )
+    try:
+        result = await call_service(
+            "POST", url, state["user_id"], "orders:write", json=payload
+        )
+        logger.info(
+            "place_order_node: order service response type=%s has_error=%s",
+            type(result).__name__,
+            isinstance(result, dict) and bool(result.get("error")),
+        )
+    except Exception:
+        logger.exception("place_order_node: order service call failed")
+        raise
+
+    if not isinstance(result, dict):
+        logger.error(
+            "place_order_node: unexpected order service response type=%s value=%r",
+            type(result).__name__,
+            result,
+        )
+        result = {"error": "Unexpected order service response"}
 
     if result.get("error"):
         message = "I couldn't place the order — please try again in a moment."
@@ -346,3 +376,4 @@ async def wallet_balance_node(state: AgentState) -> Command[Literal["__end__"]]:
     else:
         message = f"Your wallet balance is {wallet['current_balance']:.2f}."
     return Command(goto=END, update={"messages": [AIMessage(content=message)]})
+from app.core.logging import logger

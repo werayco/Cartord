@@ -10,7 +10,7 @@ interface AuthValue {
   status: Status;
   role: Role | null;
   user: SessionUser | null;
-  login: (role: Exclude<Role, "admin">, username: string, password: string) => Promise<Role>;
+  login: (role: Exclude<Role, "admin">, username: string, password: string, remember: boolean) => Promise<Role>;
   registerBuyer: (body: RegisterBuyer) => Promise<void>;
   registerSeller: (body: RegisterSeller) => Promise<void>;
   logout: () => void;
@@ -52,11 +52,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [logout]);
 
   const login = useCallback(
-    async (chosen: Exclude<Role, "admin">, username: string, password: string) => {
+    async (chosen: Exclude<Role, "admin">, username: string, password: string, remember: boolean) => {
       const tokens = await authApi.login(chosen, username, password);
       if (!tokens.access) throw new Error("The server did not return an access token.");
       const resolved = resolveRole(tokens.access, chosen);
-      tokenStore.set({ access: tokens.access, refresh: tokens.refresh, role: resolved });
+      tokenStore.set({ access: tokens.access, refresh: tokens.refresh, role: resolved }, remember);
       await loadUser();
       return resolved;
     },

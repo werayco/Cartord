@@ -136,6 +136,20 @@ class KafkaConsumer:
             )
             raise
 
+    async def _send_password_reset_email(self, event_data: dict):
+        email = event_data.get("email")
+        if not email or not self._is_valid_email(email):
+            logger.error("Invalid email in password reset event")
+            return
+        reset_url = event_data.get("reset_url", "/forgot-password")
+        await email_service.send_email(
+            to=email,
+            subject="Reset your Cartord password",
+            html_body=f"<html><body><h1>Reset your password</h1><p>Use the link below to continue resetting your Cartord password.</p><p><a href=\"{html.escape(str(reset_url))}\">Reset password</a></p></body></html>",
+            from_email=settings.EMAIL_FROM.strip(),
+            from_name="Cartord",
+        )
+
 
     async def _send_payment_email(self, event_data: dict, status: str):
         try:
@@ -238,6 +252,8 @@ class KafkaConsumer:
                 await self._send_welcome_email(value, "buyer")
             elif event_type == "seller.registered":
                 await self._send_welcome_email(value, "seller")
+            elif event_type == "password.reset.requested":
+                await self._send_password_reset_email(value)
 
             return True, None
         except Exception as e:

@@ -82,6 +82,8 @@ export interface SessionUser {
   username: string;
   email: string;
   shipping_address?: string;
+  phone_number?: string;
+  profile_picture_url?: string;
 }
 
 export function normalizeUser(raw: unknown): SessionUser {
@@ -92,5 +94,7 @@ export function normalizeUser(raw: unknown): SessionUser {
     username,
     email: String(r.email ?? ""),
     shipping_address: r.shipping_address ? String(r.shipping_address) : undefined,
+    phone_number: r.phone_number ? String(r.phone_number) : undefined,
+    profile_picture_url: r.profile_picture_url ? String(r.profile_picture_url) : undefined,
   };
 }

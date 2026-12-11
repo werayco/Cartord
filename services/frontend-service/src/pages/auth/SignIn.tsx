@@ -5,6 +5,7 @@ import { errorMessage } from "../../api/http";
 import type { Role } from "../../api/types";
 import { Input } from "../../components/ui/Input";
 import { Button } from "../../components/ui/Button";
+import { Icon } from "../../components/ui/Icon";
 import { InlineError, InlineSuccess } from "../../components/ui/feedback";
 import { homeFor } from "../../lib/routes";
 import { required, hasErrors, type Errors } from "../../lib/validate";
@@ -42,7 +43,7 @@ export function RoleTabs<T extends string>({
   options: Array<{ id: T; label: string }>;
 }) {
   return (
-    <div role="tablist" className="grid rounded-full bg-ink/5 p-1" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
+    <div role="tablist" className="grid rounded-full border border-ink/10 bg-cream p-1" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
       {options.map((o) => (
         <button
           key={o.id}
@@ -50,7 +51,7 @@ export function RoleTabs<T extends string>({
           type="button"
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
-          className={`rounded-full py-2 text-sm font-semibold transition-colors ${value === o.id ? "bg-brand-600 text-white shadow-sm" : "text-ink/70 hover:text-ink"}`}
+          className={`rounded-full py-2 text-sm font-semibold transition-colors ${value === o.id ? "bg-surface text-ink shadow-sm" : "text-ink/70 hover:text-ink"}`}
         >
           {o.label}
         </button>
@@ -68,6 +69,7 @@ export default function SignIn() {
   const [role, setRole] = useState<LoginRole>("buyer");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -80,7 +82,7 @@ export default function SignIn() {
     setBusy(true);
     setApiError(null);
     try {
-      const resolved = await login(role, username.trim(), password);
+      const resolved = await login(role, username.trim(), password, remember);
       const redirect =
         getRedirectTarget(state.from) ??
         getRedirectTarget(new URLSearchParams(location.search).get("redirect"));
@@ -93,26 +95,34 @@ export default function SignIn() {
   };
 
   return (
-    <div className="card p-6 sm:p-8">
-      <h1 className="text-2xl font-extrabold tracking-tight">Welcome back</h1>
-      <p className="mt-1 text-sm text-ink/60">Sign in to continue your shopping journey.</p>
+    <div className="w-full max-w-[22rem]">
+      <header className="text-center">
+        <h1 className="whitespace-nowrap text-[clamp(1rem,5vw,1.75rem)] font-semibold tracking-tight">Welcome back to Cartord</h1>
+        <p className="mt-2 text-sm text-ink/70">
+          Don't have an account?{" "}
+          <Link to="/signup" className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-ink hover:underline">
+            Register now <Icon name="arrow" size={13} className="-rotate-45" />
+          </Link>
+        </p>
+      </header>
 
-      <div className="mt-6 space-y-4">
+      <div className="mt-7 space-y-4">
         <RoleTabs value={role} onChange={setRole} options={roles} />
         <InlineSuccess message={state.notice} />
         <form onSubmit={submit} className="space-y-4" noValidate>
-          <Input label="Username" icon="user" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} error={errors.username} placeholder="janedoe" />
+          <Input label="Username" icon="user" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} error={errors.username} placeholder="Enter your username" />
           <Input label="Password" icon="lock" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} placeholder="Enter your password" />
-          <div className="text-right text-sm">
-            <Link to="/forgot-password" className="font-semibold text-brand-700 hover:underline">Forgot password?</Link>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-ink/75">
+              <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} className="h-4 w-4 accent-brand-700" />
+              Remember me
+            </label>
+            <Link to="/forgot-password" className="font-semibold text-ink hover:underline">Forgot password?</Link>
           </div>
           <InlineError message={apiError} />
-          <Button type="submit" size="lg" className="w-full" loading={busy}>Sign in</Button>
+          <Button type="submit" className="auth-submit w-full !rounded-[5px]" loading={busy}>Sign in</Button>
         </form>
       </div>
-      <p className="mt-6 text-center text-sm text-ink/60">
-        New to Cartord? <Link to="/signup" className="font-semibold text-brand-700 hover:underline">Create an account</Link>
-      </p>
     </div>
   );
 }

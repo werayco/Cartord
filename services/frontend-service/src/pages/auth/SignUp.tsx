@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { errorMessage } from "../../api/http";
 import { Input } from "../../components/ui/Input";
 import { Button } from "../../components/ui/Button";
+import { Icon } from "../../components/ui/Icon";
 import { InlineError } from "../../components/ui/feedback";
 import { RoleTabs } from "./SignIn";
 import { email as isEmail, hasErrors, minLength, required, type Errors } from "../../lib/validate";
@@ -49,10 +50,17 @@ export default function SignUp() {
   };
 
   return (
-    <div className="card p-6 sm:p-8">
-      <h1 className="text-2xl font-extrabold tracking-tight">Create your account</h1>
-      <p className="mt-1 text-sm text-ink/60">Join Cartord and start exploring.</p>
-      <div className="mt-6 space-y-4">
+    <div className="w-full max-w-[22rem]">
+      <header className="text-center [container-type:inline-size]">
+        <h1 className="whitespace-nowrap text-[min(1.75rem,8cqi)] font-semibold tracking-tight">Create your Cartord account</h1>
+        <p className="mt-2 text-sm text-ink/70">
+          Already have an account?{" "}
+          <Link to="/signin" className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-accent hover:underline">
+            Sign in <Icon name="arrow" size={13} className="-rotate-45" />
+          </Link>
+        </p>
+      </header>
+      <div className="mt-7 space-y-4">
         <RoleTabs
           value={kind}
           onChange={setKind}
@@ -71,14 +79,11 @@ export default function SignUp() {
           <Input label="Password" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} error={errors.password} hint="At least 8 characters." />
           <Input label="Confirm password" type="password" autoComplete="new-password" value={form.confirm} onChange={set("confirm")} error={errors.confirm} />
           <InlineError message={apiError} />
-          <Button type="submit" size="lg" className="w-full" loading={busy}>
+          <Button type="submit" className="auth-submit w-full !rounded-[5px]" loading={busy}>
             Create {kind} account
           </Button>
         </form>
       </div>
-      <p className="mt-6 text-center text-sm text-ink/60">
-        Already have an account? <Link to="/signin" className="font-semibold text-brand-700 hover:underline">Sign in</Link>
-      </p>
     </div>
   );
 }

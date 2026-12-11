@@ -173,7 +173,7 @@ export default function ProductForm() {
               multiple
               onChange={selectImages}
               disabled={busy || Boolean(deletingImageId)}
-              className="block w-full text-sm text-ink/70 file:mr-3 file:rounded-full file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
+              className="block w-full text-sm text-ink/70 file:mr-3 file:rounded-full file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-semibold file:text-accent hover:file:bg-brand-100"
             />
             <p className="text-xs text-ink/55">JPEG, PNG, or WebP; up to 5 MB each and 5 images per product.</p>
             {current?.images.map((image) => (

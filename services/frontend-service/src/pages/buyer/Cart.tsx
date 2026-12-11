@@ -47,7 +47,7 @@ export default function Cart() {
       <>
         <PageHeader title="Shopping cart" />
         {done > 0 && <div className="mb-4"><InlineSuccess message={`${done} order${done === 1 ? "" : "s"} placed. Track them under My orders.`} /></div>}
-        <EmptyState icon="cart" title="Your cart is empty" action={<Link to="/shop" className="text-sm font-semibold text-brand-700 hover:underline">Browse products</Link>}>
+        <EmptyState icon="cart" title="Your cart is empty" action={<Link to="/shop" className="text-sm font-semibold text-accent hover:underline">Browse products</Link>}>
           Add something you like and it will show up here.
         </EmptyState>
       </>

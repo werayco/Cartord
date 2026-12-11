@@ -8,34 +8,56 @@ interface Stored {
 
 const KEY = "cartord.session";
 const empty: Stored = { access: null, refresh: null, role: null };
+type StorageKind = "sessionStorage" | "localStorage";
+
 let cache: Stored | null = null;
+let storageKind: StorageKind = "sessionStorage";
+
+function readStored(kind: StorageKind): Stored | null {
+  try {
+    const raw = window[kind].getItem(KEY);
+    return raw ? { ...empty, ...(JSON.parse(raw) as Partial<Stored>) } : null;
+  } catch {
+    return null;
+  }
+}
+
+function removeStored(kind: StorageKind) {
+  try {
+    window[kind].removeItem(KEY);
+  } catch {
+    // Storage may be disabled by the browser.
+  }
+}
 
 function read(): Stored {
   if (cache) return cache;
-  try {
-    const raw = localStorage.getItem(KEY);
-    cache = raw ? { ...empty, ...(JSON.parse(raw) as Partial<Stored>) } : { ...empty };
-  } catch {
-    cache = { ...empty };
-  }
+  const session = readStored("sessionStorage");
+  const remembered = session?.access ? null : readStored("localStorage");
+  storageKind = remembered?.access ? "localStorage" : "sessionStorage";
+  cache = session?.access ? session : remembered?.access ? remembered : empty;
   return cache;
 }
 
 export const tokenStore = {
   get: (): Stored => read(),
-  set(next: Stored) {
+  set(next: Stored, remember?: boolean) {
+    if (remember === undefined) read();
+    else storageKind = remember ? "localStorage" : "sessionStorage";
+
     cache = next;
+    removeStored(storageKind === "localStorage" ? "sessionStorage" : "localStorage");
     try {
-      localStorage.setItem(KEY, JSON.stringify(next));
+      window[storageKind].setItem(KEY, JSON.stringify(next));
     } catch {
+      // The signed-in session can continue in memory.
     }
   },
   clear() {
-    cache = { ...empty };
-    try {
-      localStorage.removeItem(KEY);
-    } catch {
-    }
+    cache = empty;
+    storageKind = "sessionStorage";
+    removeStored("sessionStorage");
+    removeStored("localStorage");
   },
 };
 

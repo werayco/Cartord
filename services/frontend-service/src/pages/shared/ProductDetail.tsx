@@ -35,7 +35,7 @@ export default function ProductDetail() {
   if (!product) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-10">
-        <EmptyState title="Product not found" action={<Link to="/shop" className="text-sm font-semibold text-brand-700 hover:underline">Back to shop</Link>}>
+        <EmptyState title="Product not found" action={<Link to="/shop" className="text-sm font-semibold text-accent hover:underline">Back to shop</Link>}>
           It may have been removed or sold out of the catalogue.
         </EmptyState>
       </div>
@@ -49,7 +49,7 @@ export default function ProductDetail() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <Link to="/shop" className="text-sm font-semibold text-brand-700 hover:underline">← All products</Link>
+      <Link to="/shop" className="text-sm font-semibold text-accent hover:underline">← All products</Link>
       <div className="mt-4 grid gap-8 md:grid-cols-2">
         <div>
           {selectedImage ? (
@@ -84,7 +84,7 @@ export default function ProductDetail() {
           {role === "buyer" ? (
             <div className="mt-6 space-y-3">
               <div className="flex items-center gap-3">
-                <div className="flex items-center rounded-full border border-ink/15 bg-white">
+                <div className="flex items-center rounded-full border border-ink/15 bg-surface">
                   <button className="p-2.5 disabled:opacity-40" onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={qty <= 1} aria-label="Decrease quantity"><Icon name="minus" size={16} /></button>
                   <span className="w-8 text-center text-sm font-bold" aria-live="polite">{qty}</span>
                   <button className="p-2.5 disabled:opacity-40" onClick={() => setQty((q) => Math.min(max, q + 1))} disabled={qty >= max} aria-label="Increase quantity"><Icon name="plus" size={16} /></button>
@@ -98,7 +98,7 @@ export default function ProductDetail() {
                 </Button>
               </div>
               {added && (
-                <p role="status" className="text-sm text-brand-700">
+                <p role="status" className="text-sm text-accent">
                   Added to your cart. <Link to="/buyer/cart" className="font-semibold underline">Go to cart</Link>
                 </p>
               )}
@@ -118,7 +118,7 @@ export default function ProductDetail() {
         <section className="mt-14">
           <h2 className="mb-4 text-xl font-extrabold">More from the catalogue</h2>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            {related.map((p) => <ProductCard key={p.sku} product={p} compact />)}
+            {related.map((p) => <ProductCard key={p.sku} product={p} compact catalogue />)}
           </div>
         </section>
       )}

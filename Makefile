@@ -126,10 +126,10 @@ stop-v:
 	docker compose -f shared/compose_files/services.docker-compose.yml down --remove-orphans -v
 
 glitchtip-migrate:
-	docker exec  cartord-glitchtip-web ./manage.py migrate
+	docker exec  cartord-gweb ./manage.py migrate
 
 glitchtip-superuser:
-	docker exec -it  cartord-glitchtip-web ./manage.py createsuperuser
+	docker exec -it  cartord-gweb ./manage.py createsuperuser
 
 ps-ch:
 	Get-ChildItem -Path . -Recurse -Include '__pycache__', '*.pyc' | Remove-Item -Recurse -Force

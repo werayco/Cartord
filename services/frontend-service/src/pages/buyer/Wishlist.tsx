@@ -13,7 +13,7 @@ export default function Wishlist() {
         <GapNotice title="wishlist storage">There is no wishlist endpoint, so saved items live in this browser only. Prices and stock shown may be out of date.</GapNotice>
       </div>
       {wishlist.length === 0 ? (
-        <EmptyState icon="heart" title="Nothing saved yet" action={<Link to="/shop" className="text-sm font-semibold text-brand-700 hover:underline">Browse products</Link>}>
+        <EmptyState icon="heart" title="Nothing saved yet" action={<Link to="/shop" className="text-sm font-semibold text-accent hover:underline">Browse products</Link>}>
           Tap the heart on any product to keep it here.
         </EmptyState>
       ) : (

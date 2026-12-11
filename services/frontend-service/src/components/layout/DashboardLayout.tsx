@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { ThemeToggle } from "../ui/ThemeToggle";
+import { SidebarDrawer } from "./SidebarDrawer";
+import { RouteContent } from "./RouteContent";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { Logo } from "../Logo";
 import { Icon, type IconName } from "../ui/Icon";
@@ -17,89 +20,124 @@ export interface NavItem {
 type Variant = "buyer" | "seller" | "admin";
 
 const tone: Record<Variant, { active: string; badge: string; label: string }> = {
-  buyer: { active: "bg-brand-600 text-white", badge: "bg-brand-50 text-brand-700", label: "Buyer" },
-  seller: { active: "bg-lime-400 text-ink", badge: "bg-lime-300/60 text-brand-900", label: "Seller" },
-  admin: { active: "bg-amber-400 text-ink", badge: "bg-amber-100 text-amber-900", label: "Administrator" },
+  buyer: { active: "bg-brand-50 text-accent", badge: "bg-surface text-ink/70", label: "Buyer" },
+  seller: { active: "bg-brand-50 text-accent", badge: "bg-surface text-ink/70", label: "Seller" },
+  admin: { active: "bg-brand-600 text-white", badge: "bg-brand-50 text-accent", label: "Administrator" },
 };
 
 export function DashboardLayout({ variant, nav }: { variant: Variant; nav: NavItem[] }) {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
-  const t = tone[variant];
+  const [collapsed, setCollapsed] = useState(false);
+  const [scrolled, setScrolled] = useState(() => window.scrollY > 16);
 
-  const sidebar = (
-    <div className="flex h-full flex-col bg-ink-800 p-4 text-white/80">
-      <div className="px-2 py-2">
-        <Logo to={`/${variant}`} dark />
-        {variant === "admin" && (
-          <span className="mt-3 inline-block rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-ink">
-            Admin console
-          </span>
-        )}
-      </div>
-      <nav className="mt-6 flex-1 space-y-1" aria-label={`${t.label} navigation`}>
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 16);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+
+  const t = tone[variant];
+  const light = variant !== "admin";
+  const hover = light ? "hover:bg-ink/5" : "hover:bg-white/10";
+
+  const renderSidebar = (compact = false) => (
+    <div className={`flex h-full min-w-0 flex-col overflow-y-auto py-4 ${compact ? "px-2" : "px-4"} ${light ? "rounded-2xl bg-surface text-ink/75" : "bg-ink-800 text-white/80"}`}>
+      {compact ? (
+        <Link to={`/${variant}`} title="Dashboard home" aria-label="Dashboard home" className={`grid h-11 shrink-0 place-items-center rounded-xl ${hover}`}>
+          <img src="/cartord-logo-alone.png" alt="" className="h-7 w-8 object-contain" />
+        </Link>
+      ) : (
+        <div className="px-2 py-2">
+          <Logo to={`/${variant}`} dark={!light} />
+          {variant === "admin" && (
+            <span className="mt-3 inline-block rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-bold text-white">
+              Admin console
+            </span>
+          )}
+        </div>
+      )}
+      <nav className="mb-2 mt-6 flex-1 space-y-1" aria-label={`${t.label} navigation`}>
         {nav.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
             end={item.end}
+            aria-label={compact ? item.label : undefined}
+            title={compact ? item.label : undefined}
             onClick={() => setOpen(false)}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
-                isActive ? t.active : "hover:bg-white/10"
+              `flex items-center rounded-xl py-2.5 text-sm font-semibold transition-colors ${compact ? "justify-center" : "gap-3 px-3"} ${
+                isActive ? t.active : hover
               }`
             }
           >
-            <Icon name={item.icon} size={18} />
-            {item.label}
+            <Icon name={item.icon} size={18} className="shrink-0" />
+            {!compact && item.label}
           </NavLink>
         ))}
       </nav>
-      {variant === "buyer" && (
-        <div className="mb-3 rounded-2xl bg-brand-700 p-4 text-sm text-white">
+      {variant === "buyer" && (compact ? (
+        <Link to="/signup?role=seller" title="Start selling" aria-label="Start selling" className={`mb-1 grid shrink-0 place-items-center rounded-xl py-2.5 ${hover}`}>
+          <Icon name="store" size={18} />
+        </Link>
+      ) : (
+        <div className="mb-3 rounded-xl border border-brand-100 bg-brand-50 p-3 text-sm text-ink">
           <p className="font-bold">Become a seller</p>
-          <p className="mt-1 text-white/75">Reach customers across the marketplace.</p>
-          <LinkButton to="/signup?role=seller" variant="lime" size="sm" className="mt-3 w-full">
+          <p className="mt-1 text-xs text-ink/65">Reach customers across the marketplace.</p>
+          <LinkButton to="/signup?role=seller" size="sm" className="mt-3 w-full">
             Start selling
           </LinkButton>
         </div>
-      )}
+      ))}
       <button
+        type="button"
         onClick={logout}
-        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold hover:bg-white/10"
+        title={compact ? "Log out" : undefined}
+        aria-label={compact ? "Log out" : undefined}
+        className={`flex shrink-0 items-center rounded-xl py-2.5 text-sm font-semibold ${compact ? "justify-center" : "gap-3 px-3"} ${hover}`}
       >
-        <Icon name="logout" size={18} /> Log out
+        <Icon name="logout" size={18} /> {!compact && "Log out"}
       </button>
     </div>
   );
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-screen lg:block">{sidebar}</aside>
+    <div
+      className={`fluid-backdrop dashboard-theme dashboard-grid min-h-screen lg:grid ${light ? "bg-canvas lg:p-3" : ""}`}
+      data-light={light}
+      data-collapsed={collapsed}
+    >
+      <aside id="dashboard-sidebar" className={`sidebar-clip sticky hidden lg:block ${light ? "top-3 h-[calc(100dvh-1.5rem)]" : "top-0 h-screen"}`}>
+        <div className="dashboard-sidebar-content h-full">{renderSidebar(collapsed)}</div>
+      </aside>
 
-      {open && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
-          <div className="absolute inset-0 bg-ink/50" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-64">{sidebar}</div>
-        </div>
-      )}
+      <SidebarDrawer open={open} label="Dashboard navigation" onClose={() => setOpen(false)}>{renderSidebar()}</SidebarDrawer>
 
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-ink/5 bg-cream/90 px-4 py-3 backdrop-blur sm:px-8">
-          <button className="rounded-full p-2 hover:bg-ink/5 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
+        <header data-scrolled={scrolled} className={`dashboard-header sticky top-0 z-30 flex items-center gap-3 px-4 py-3 ${light ? "" : "sm:px-8"}`}>
+          <button aria-expanded={open} className="rounded-full p-2 hover:bg-ink/5 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
             <Icon name="menu" size={20} />
+          </button>
+          <button
+            type="button"
+            className="hidden rounded-full p-2 hover:bg-ink/5 lg:inline-flex"
+            onClick={() => setCollapsed((value) => !value)}
+            aria-controls="dashboard-sidebar"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <Icon name="panelLeft" size={20} />
           </button>
           <div className="ml-auto flex items-center gap-3">
             {variant !== "admin" && (
-              <>
-                <Link to="/shop" className="hidden rounded-full p-2 hover:bg-ink/5 sm:block" aria-label="Browse products">
-                  <Icon name="search" size={20} />
-                </Link>
-                <Link to={`/${variant}/notifications`} className="rounded-full p-2 hover:bg-ink/5" aria-label="Notifications">
-                  <Icon name="bell" size={20} />
-                </Link>
-              </>
+              <Link to="/shop" className="hidden rounded-full p-2 hover:bg-ink/5 sm:block" aria-label="Browse products">
+                <Icon name="search" size={20} />
+              </Link>
             )}
+            <ThemeToggle />
             <span className={`hidden rounded-full px-2.5 py-1 text-xs font-bold sm:inline ${t.badge}`}>{t.label}</span>
             <span className="flex items-center gap-2 text-sm font-semibold">
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
@@ -109,8 +147,8 @@ export function DashboardLayout({ variant, nav }: { variant: Variant; nav: NavIt
             </span>
           </div>
         </header>
-        <main className="px-4 py-8 sm:px-8">
-          <Outlet />
+        <main className={light ? "px-4 pb-6 pt-2 lg:px-3" : "px-4 py-8 sm:px-8"}>
+          <RouteContent><Outlet /></RouteContent>
         </main>
       </div>
       <AssistantShortcut />

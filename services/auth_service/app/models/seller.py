@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from uuid import UUID
+from typing import Optional
 
 from sqlalchemy import Enum, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
@@ -23,3 +26,5 @@ class Seller(Base):
         nullable=False,
     )
     password: Mapped[str] = mapped_column(String, nullable=False)
+    phone_number: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    profile_picture_url: Mapped[Optional[str]] = mapped_column(String, nullable=True)

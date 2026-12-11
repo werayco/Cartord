@@ -34,11 +34,10 @@ import AdminProducts from "./pages/admin/Products";
 import AdminOrders from "./pages/admin/Orders";
 
 const buyerNav: NavItem[] = [
-  { to: "/buyer", label: "Dashboard", icon: "layout", end: true },
+  { to: "/buyer", label: "Overview", icon: "layout", end: true },
   { to: "/buyer/orders", label: "My Orders", icon: "clipboard" },
   { to: "/buyer/cart", label: "My Cart", icon: "cart" },
   { to: "/buyer/wishlist", label: "Wishlist", icon: "heart" },
-  { to: "/buyer/notifications", label: "Notifications", icon: "bell" },
   { to: "/buyer/profile", label: "Settings", icon: "settings" },
 ];
 
@@ -46,10 +45,7 @@ const sellerNav: NavItem[] = [
   { to: "/seller", label: "Overview", icon: "layout", end: true },
   { to: "/seller/products", label: "Products", icon: "package" },
   { to: "/seller/inventory", label: "Inventory", icon: "store" },
-  { to: "/seller/orders", label: "Orders", icon: "clipboard" },
-  { to: "/seller/analytics", label: "Sales analytics", icon: "chart" },
   { to: "/seller/wallet", label: "Wallet", icon: "wallet" },
-  { to: "/seller/notifications", label: "Notifications", icon: "bell" },
   { to: "/seller/profile", label: "Store & profile", icon: "user" },
 ];
 
@@ -75,7 +71,7 @@ function NotFound() {
     <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
       <h1 className="text-3xl font-extrabold">Page not found</h1>
       <p className="text-ink/60">That address doesn't lead anywhere on Cartord.</p>
-      <Link to={role ? homeFor(role) : "/"} className="font-semibold text-brand-700 underline">Go back</Link>
+      <Link to={role ? homeFor(role) : "/"} className="font-semibold text-accent underline">Go back</Link>
     </div>
   );
 }
