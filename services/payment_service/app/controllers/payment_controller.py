@@ -1,6 +1,9 @@
 from fastapi import status
 from fastapi.exceptions import HTTPException
 from sqlalchemy import select
+from datetime import datetime, timedelta, timezone
+import hashlib
+import secrets
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import logger
@@ -10,10 +13,56 @@ from app.models import (
     Payment,
     SellerWallet,
     UserWallet,
+    Transfer,
 )
 
 
 class PaymentProcessorController:
+    @staticmethod
+    async def process_transfer_request(event: dict, db: AsyncSession):
+        existing = (await db.execute(select(Transfer).where(Transfer.idempotency_key == event["idempotency_key"]))).scalar_one_or_none()
+        if existing:
+            return
+        otp = f"{secrets.randbelow(1_000_000):06d}"
+        transfer = Transfer(
+            id=event["transfer_id"], idempotency_key=event["idempotency_key"],
+            sender_id=event["sender_id"], recipient_id=event["recipient_id"],
+            amount=event["amount"], status="pending",
+            otp_hash=hashlib.sha256(otp.encode()).hexdigest(),
+            otp_expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+        )
+        db.add(transfer)
+        db.add(OutboxEvent(event_type="transfer.otp.requested", aggregate_id=str(transfer.id), payload={**event, "otp": otp}))
+        await db.commit()
+
+    @staticmethod
+    async def process_transfer_confirmation(event: dict, db: AsyncSession):
+        transfer = (await db.execute(select(Transfer).where(Transfer.id == event["transfer_id"]).with_for_update())).scalar_one_or_none()
+        if not transfer or transfer.status != "pending":
+            return
+        if not transfer.otp_expires_at or transfer.otp_expires_at < datetime.now(timezone.utc) or hashlib.sha256(event["otp"].encode()).hexdigest() != transfer.otp_hash:
+            return
+        sender = (await db.execute(select(UserWallet).where(UserWallet.customer_id == transfer.sender_id).with_for_update())).scalar_one_or_none()
+        recipient = (await db.execute(select(UserWallet).where(UserWallet.customer_id == transfer.recipient_id).with_for_update())).scalar_one_or_none()
+        if not sender or not recipient or sender.current_balance < transfer.amount:
+            transfer.status = "failed"
+            db.add(OutboxEvent(
+                event_type="transfer.failed",
+                aggregate_id=str(transfer.id),
+                payload={
+                    "transfer_id": str(transfer.id),
+                    "conversation_id": event.get("conversation_id"),
+                    "reason": "Insufficient funds or wallet unavailable. No money was moved.",
+                },
+            ))
+            await db.commit()
+            return
+        sender.current_balance -= transfer.amount
+        recipient.current_balance += transfer.amount
+        transfer.status = "completed"
+        db.add(OutboxEvent(event_type="transfer.completed", aggregate_id=str(transfer.id), payload={"transfer_id": str(transfer.id), "conversation_id": event.get("conversation_id"), "sender_id": str(transfer.sender_id), "recipient_id": str(transfer.recipient_id), "amount": str(transfer.amount), "reference": str(transfer.id)}))
+        await db.commit()
+
     @staticmethod
     async def create_buyer_wallet_from_event(event: dict, db: AsyncSession):
         customer_id = event.get("customer_id")

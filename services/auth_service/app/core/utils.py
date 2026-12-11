@@ -28,6 +28,7 @@ AI_AGENT_SCOPES = {
     "orders:read",
     "orders:write",
     "wallet:read",
+    "users:read",
     "profile:write",
 }
 

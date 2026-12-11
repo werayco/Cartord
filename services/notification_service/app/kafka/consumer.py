@@ -254,11 +254,30 @@ class KafkaConsumer:
                 await self._send_welcome_email(value, "seller")
             elif event_type == "password.reset.requested":
                 await self._send_password_reset_email(value)
+            elif event_type == "transfer.otp.requested":
+                await self._send_transfer_otp_email(value)
 
             return True, None
         except Exception as e:
             logger.error(f"Failed to process message at offset {msg.offset()}: {e}")
             return False, str(e)
+
+    async def _send_transfer_otp_email(self, event_data: dict):
+        email = event_data.get("email")
+        otp = event_data.get("otp")
+        if not email or not otp or not self._is_valid_email(email):
+            raise ValueError("transfer.otp.requested requires a valid email and OTP")
+        await email_service.send_email(
+            to=email,
+            subject="Your Cartord transfer verification code",
+            html_body=(
+                f"<html><body><p>Your Cartord transfer OTP is "
+                f"<strong>{html.escape(str(otp))}</strong>.</p>"
+                "<p>Do not share this code with anyone.</p></body></html>"
+            ),
+            from_email=settings.EMAIL_FROM.strip(),
+            from_name="Cartord",
+        )
 
     async def _send_to_dlq_async(self, key_bytes, value_bytes, error: str):
         """Async version of sending to DLQ"""
@@ -289,13 +308,13 @@ class KafkaConsumer:
             )
 
     async def consume(self):
-        self.consumer.subscribe(["payment", "auth"])
+        self.consumer.subscribe(["payment", "auth", "chat"])
         self._running = True
         loop = asyncio.get_event_loop()
 
         try:
             while self._running:
-                msg = await loop.run_in_executor(None, self.consumer.poll, 1.0)
+                msg = await loop.run_in_executor(None, self.consumer.poll, 0.1)
                 if msg is None:
                     continue
 

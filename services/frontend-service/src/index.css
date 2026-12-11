@@ -292,6 +292,15 @@
   to { opacity: 1; }
 }
 
+@keyframes chat-switch {
+  from { opacity: 0.35; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.chat-switching {
+  animation: chat-switch 220ms ease-out;
+}
+
 @layer base {
   :root {
     --motion-fast: 150ms;

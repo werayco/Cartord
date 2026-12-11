@@ -69,12 +69,14 @@ export default function ChatPage() {
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState<ChatStatus>("connecting");
   const [waiting, setWaiting] = useState(false);
+  const [switchingChat, setSwitchingChat] = useState(false);
   const [sidebar, setSidebar] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [copyStatus, setCopyStatus] = useState<{ id: string; label: string } | null>(null);
   const socket = useRef<ChatSocket | null>(null);
   const activeRef = useRef<string | null>(null);
   const pendingRef = useRef<PendingMessage | null>(null);
+  const stoppedMessageIds = useRef<Set<string>>(new Set());
   const timer = useRef<number | undefined>(undefined);
   const bottom = useRef<HTMLDivElement>(null);
 
@@ -207,6 +209,7 @@ export default function ChatPage() {
   const onMessage = useCallback(
     (m: IncomingChat) => {
       const pending = pendingRef.current;
+      if (m.messageId && stoppedMessageIds.current.has(m.messageId)) return;
       const id = pending?.conversationId ?? activeRef.current;
 
       if (m.type === "title") {
@@ -306,10 +309,12 @@ export default function ChatPage() {
   }, [activeId, active?.messages.length, latestThought, pendingAssistantMessage?.text, waiting]);
 
   const startNew = () => {
+    setSwitchingChat(true);
     const c = newConversation();
     setChats((all) => [c, ...all]);
     setActiveId(c.id);
     setSidebar(false);
+    window.setTimeout(() => setSwitchingChat(false), 220);
   };
 
   const deliver = (text: string) => {
@@ -348,6 +353,16 @@ export default function ChatPage() {
       pendingRef.current = null;
       append(convId, { id: uid(), from: "assistant", text: "You're not connected to the assistant right now. Reconnecting; send your message again in a moment.", error: true });
     }
+  };
+
+  const stopResponse = () => {
+    if (pendingRef.current?.messageId) {
+      stoppedMessageIds.current.add(pendingRef.current.messageId);
+    }
+    window.clearTimeout(timer.current);
+    setWaiting(false);
+    pendingRef.current = null;
+    socket.current?.stop();
   };
 
   const send = (e?: FormEvent) => {
@@ -432,7 +447,7 @@ export default function ChatPage() {
       </aside>
       <SidebarDrawer open={sidebar} label="Chats" onClose={() => setSidebar(false)}>{list}</SidebarDrawer>
 
-      <section className="chat-reference-main relative flex min-w-0 flex-1 flex-col bg-[radial-gradient(ellipse_at_45%_85%,var(--chat-glow),transparent_75%)]">
+      <section className={`chat-reference-main relative flex min-w-0 flex-1 flex-col bg-[radial-gradient(ellipse_at_45%_85%,var(--chat-glow),transparent_75%)] ${switchingChat ? "chat-switching" : ""}`}>
         <header className="flex items-center gap-2 px-2 py-3 sm:px-4">
           <button type="button" className="rounded-lg p-2 hover:bg-ink/5 lg:hidden" onClick={() => setSidebar(true)} aria-label="Open chats" aria-expanded={sidebar}>
             <Icon name="menu" size={20} />
@@ -453,6 +468,15 @@ export default function ChatPage() {
             <span className={`h-1.5 w-1.5 rounded-full ${status === "open" ? "bg-emerald-500" : "bg-amber-500"}`} />
             {statusLabel}
           </p>
+          <button
+            type="button"
+            onClick={startNew}
+            className="rounded-lg p-2 hover:bg-ink/5"
+            aria-label="New chat"
+            title="New chat"
+          >
+            <Icon name="edit" size={18} />
+          </button>
           <ThemeToggle />
         </header>
 
@@ -530,9 +554,15 @@ export default function ChatPage() {
               <span className="flex items-center gap-1.5 pl-1.5 text-xs font-medium text-ink/70">
                 <Icon name="star" size={14} /> AI Assistant
               </span>
-              <button type="submit" disabled={!draft.trim() || waiting || status !== "open"} className="grid h-8 w-8 shrink-0 place-items-center action-primary rounded-lg bg-brand-600 text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send message">
-                <Icon name="arrow" size={17} className="-rotate-90" />
-              </button>
+              {waiting ? (
+                <button type="button" onClick={stopResponse} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-red-600 text-white hover:bg-red-700" aria-label="Stop response" title="Stop response">
+                  <span className="h-3.5 w-3.5 rounded-sm bg-current" />
+                </button>
+              ) : (
+                <button type="submit" disabled={!draft.trim() || status !== "open"} className="grid h-8 w-8 shrink-0 place-items-center action-primary rounded-lg bg-brand-600 text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send message">
+                  <Icon name="arrow" size={17} className="-rotate-90" />
+                </button>
+              )}
             </div>
           </form>
           {(!active || active.messages.length === 0) && (

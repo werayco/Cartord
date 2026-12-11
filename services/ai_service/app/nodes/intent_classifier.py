@@ -19,14 +19,13 @@ classifier_llm = ChatGroq(
 INTENT_SYSTEM_PROMPT = (
     "Classify the customer's latest message into exactly one intent: "
     "'place_order' if they want to buy a new item, 'check_balance' if they're asking "
-    "about their wallet balance, otherwise 'general'. Only fill in product_query or "
-    "quantity if the customer stated them explicitly in this message."
+    "about their wallet balance, 'transfer_money' if they want to send money to another user, otherwise 'general'. Only fill in product_query, quantity, recipient_name, or amount if explicitly stated."
 )
 
 
 async def classify_intent(
     state: AgentState, config: RunnableConfig
-) -> Command[Literal["collect_order_details", "wallet_balance", "general_agent"]]:
+) -> Command[Literal["collect_order_details", "wallet_balance", "rencie_flow", "general_agent"]]:
     latest_user_message = next(
         message
         for message in reversed(state["messages"])
@@ -51,5 +50,13 @@ async def classify_intent(
 
     if result.intent == "check_balance":
         return Command(goto="wallet_balance", update={"intent": result.intent})
+
+    if result.intent == "transfer_money":
+        draft = {}
+        if result.recipient_name:
+            draft["recipient_query"] = result.recipient_name
+        if result.amount:
+            draft["amount"] = result.amount
+        return Command(goto="rencie_flow", update={"intent": result.intent, "transfer_draft": draft})
 
     return Command(goto="general_agent", update={"intent": result.intent})

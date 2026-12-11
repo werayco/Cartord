@@ -11,6 +11,14 @@ from app.nodes.order_flow import (
     validate_item,
     wallet_balance_node,
 )
+from app.nodes.rencie_flow import (
+    check_transfer_wallet,
+    collect_transfer_details,
+    confirm_recipient,
+    confirm_transfer,
+    request_transfer_otp,
+    validate_recipient,
+)
 from app.nodes.tool_node import tool_node
 from app.services.agent_checkpointer import get_checkpointer
 from app.services.agent_state import AgentState
@@ -26,6 +34,13 @@ async def node_registry():
     graph_builder.add_node("confirm_order", confirm_order)
     graph_builder.add_node("place_order", place_order_node)
     graph_builder.add_node("wallet_balance", wallet_balance_node)
+    graph_builder.add_node("rencie_flow", collect_transfer_details)
+    graph_builder.add_node("collect_transfer_details", collect_transfer_details)
+    graph_builder.add_node("validate_recipient", validate_recipient)
+    graph_builder.add_node("confirm_recipient", confirm_recipient)
+    graph_builder.add_node("check_transfer_wallet", check_transfer_wallet)
+    graph_builder.add_node("request_transfer_otp", request_transfer_otp)
+    graph_builder.add_node("confirm_transfer", confirm_transfer)
     graph_builder.add_node("general_agent", Agent)
     graph_builder.add_node("tools", tool_node)
 

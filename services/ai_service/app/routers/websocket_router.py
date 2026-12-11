@@ -33,11 +33,10 @@ async def chat_socket(websocket: WebSocket):
                     data=data,
                     db=db,
                     user_id=user_id,
+                    on_conversation_ready=bridge.ensure_subscribed,
                 )
                 if conversation_id:
-                    await bridge.ensure_subscribed(
-                        conversation_id
-                    )
+                    pass
     except WebSocketDisconnect:
         logger.info(f"WebSocket disconnected for user {user_id}")
     except Exception as e:

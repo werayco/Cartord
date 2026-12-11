@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, status, Body
+from fastapi import APIRouter, Depends, status, Body, Query
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.controllers.buyer_controller import BuyerController
@@ -71,6 +72,39 @@ async def refresh(
 @buyer_router.get("/me", response_model=BuyerOut)
 async def me(current_user: Buyer = Depends(get_current_user_dep(Buyer))):
     return current_user
+
+
+@buyer_router.get("/search")
+async def search_buyers(
+    name: str = Query(..., min_length=1),
+    limit: int = Query(5, ge=1, le=20),
+    current_user: Buyer = Depends(get_current_user_dep(Buyer)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Find transfer recipients by name, username, or email."""
+    pattern = f"%{name.strip()}%"
+    result = await db.execute(
+        select(Buyer)
+        .where(
+            or_(
+                Buyer.name.ilike(pattern),
+                Buyer.username.ilike(pattern),
+                Buyer.email.ilike(pattern),
+            )
+        )
+        .limit(limit)
+    )
+    return {
+        "users": [
+            {
+                "id": str(buyer.id),
+                "full_name": buyer.name,
+                "username": buyer.username,
+                "email": buyer.email,
+            }
+            for buyer in result.scalars().all()
+        ]
+    }
 
 
 @buyer_router.post("/change-password")

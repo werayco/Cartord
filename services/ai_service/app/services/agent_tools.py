@@ -1,5 +1,6 @@
 from datetime import timedelta
 from typing import Annotated
+from uuid import UUID
 
 import aiohttp
 from aiobreaker import CircuitBreaker, CircuitBreakerError
@@ -12,6 +13,11 @@ from app.core.config import settings
 from app.core.logging import logger
 from app.db.session import AsyncSessionLocal
 from app.services.rag_pipeline import RAGPipeline
+from app.services.memory_service import (
+    delete_memory as delete_user_memory,
+    save_memory as save_user_memory,
+    search_memories,
+)
 from app.services.token_provider import TokenDelegationError, get_token, invalidate
 
 breaker = CircuitBreaker(fail_max=5, timeout_duration=timedelta(seconds=30))
@@ -189,11 +195,58 @@ async def get_faq_response(question: str) -> dict:
     return result
 
 
+@tool
+async def remember_user_preference(
+    content: str,
+    user_id: Annotated[UUID, InjectedState("user_id")],
+) -> str:
+    """Save a user fact or preference only when the user explicitly asks you to remember it."""
+    content = content.strip()
+    if not content:
+        return "I need something specific to remember."
+
+    writer = get_stream_writer()
+    writer({"type": "thought", "message": "Saving that to your personal memory..."})
+    async with AsyncSessionLocal() as db:
+        memory = await save_user_memory(user_id, content, db)
+    writer({"type": "thought", "message": "Your memory has been saved."})
+    return f"I'll remember that: {memory.content}"
+
+
+@tool
+async def search_user_memory(
+    query: str,
+    user_id: Annotated[UUID, InjectedState("user_id")],
+) -> str:
+    """Search only the signed-in user's saved personal memories for relevant context."""
+    writer = get_stream_writer()
+    writer({"type": "thought", "message": "Checking your saved memories..."})
+    async with AsyncSessionLocal() as db:
+        memories = await search_memories(user_id, query, db)
+    if not memories:
+        return "No matching personal memories were found."
+    return "\n".join(f"- {memory.content}" for memory in memories)
+
+
+@tool
+async def forget_user_memory(
+    query: str,
+    user_id: Annotated[UUID, InjectedState("user_id")],
+) -> str:
+    """Delete the closest matching saved personal memory for the signed-in user."""
+    async with AsyncSessionLocal() as db:
+        deleted = await delete_user_memory(user_id, query, db)
+    return "That memory has been forgotten." if deleted else "I couldn't find that memory."
+
+
 CUSTOMER_TOOLS = [
     change_delivery_address,
     get_order_summary,
     get_wallet_balance,
     get_faq_response,
+    remember_user_preference,
+    search_user_memory,
+    forget_user_memory,
 ]
 
 tools = CUSTOMER_TOOLS

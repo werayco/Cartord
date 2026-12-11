@@ -74,13 +74,13 @@ class KafkaConsumer:
         return None
 
     async def consume(self):
-        self.consumer.subscribe(["chat"])
+        self.consumer.subscribe(["chat", "payment"])
         self._running = True
         loop = asyncio.get_event_loop()
         try:
             while self._running:
                 logger.debug("Polling Kafka for messages...")
-                msg = await loop.run_in_executor(None, self.consumer.poll, 1.0)
+                msg = await loop.run_in_executor(None, self.consumer.poll, 0.1)
                 if msg is None:
                     continue
 
@@ -89,6 +89,16 @@ class KafkaConsumer:
                     continue
 
                 event_type = self._event_type(msg)
+                if event_type in {"transfer.completed", "transfer.failed"}:
+                    try:
+                        payload = deserialize_from_json(msg.value())
+                        await self.handle_transfer_result(event_type, payload)
+                    except Exception:
+                        logger.exception("Failed to process transfer result")
+                    finally:
+                        await loop.run_in_executor(None, self.consumer.commit, msg)
+                    continue
+
                 if event_type != "message.created":
                     await loop.run_in_executor(None, self.consumer.commit, msg)
                     continue
@@ -148,6 +158,7 @@ class KafkaConsumer:
             resume_input = {
                 "messages": [HumanMessage(content=content)],
                 "user_id": user_id,
+                "conversation_id": conversation_id,
             }
 
         full_reply = ""
@@ -237,6 +248,38 @@ class KafkaConsumer:
                     "assistant_message_id": assistant_message_id,
                 }
             ),
+        )
+
+    async def handle_transfer_result(self, event_type: str, payload: dict) -> None:
+        conversation_id = payload.get("conversation_id")
+        transfer_id = payload.get("transfer_id")
+        if not conversation_id or not transfer_id:
+            logger.error("Transfer result missing correlation identifiers: %s", payload)
+            return
+
+        if event_type == "transfer.completed":
+            content = (
+                f"Done! I've sent {payload.get('amount', 'the requested amount')} "
+                f"successfully. Reference: {payload.get('reference', transfer_id)}"
+            )
+        else:
+            content = (
+                "The transfer could not be completed. "
+                f"{payload.get('reason', 'No money was moved.')}"
+            )
+
+        assistant_message_id = await self.persist_reply(conversation_id, content)
+        channel = conversation_channel(conversation_id)
+        await redis_client.publish(
+            channel,
+            json.dumps({
+                "type": "transfer_result",
+                "conversation_id": conversation_id,
+                "transfer_id": transfer_id,
+                "status": "completed" if event_type == "transfer.completed" else "failed",
+                "content": content,
+                "assistant_message_id": assistant_message_id,
+            }),
         )
 
     @staticmethod

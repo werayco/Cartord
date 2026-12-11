@@ -12,13 +12,27 @@ from app.services.prompt_injection_guard import detect_prompt_injection
 class ChatController:
     @staticmethod
     async def handle_message(
-        websocket: WebSocket, data: dict, db: AsyncSession, user_id: uuid.UUID
+        websocket: WebSocket,
+        data: dict,
+        db: AsyncSession,
+        user_id: uuid.UUID,
+        on_conversation_ready=None,
     ) -> str:
         try:
             conversation_id = data.get("conversation_id")
             message_id = data.get("message_id")
             content = data["content"]
             is_new_conversation = False
+
+            # Give the client immediate feedback while the durable outbox and
+            # Kafka pipeline dispatches the message to the AI worker.
+            await websocket.send_json(
+                {
+                    "type": "thought",
+                    "node": "message_received",
+                    "message": "Processing your request...",
+                }
+            )
 
             if not message_id:
                 message_id = str(uuid.uuid4())
@@ -75,6 +89,11 @@ class ChatController:
                 logger.info(
                     f"Created new conversation {conversation_id} for user {user_id}"
                 )
+
+            # Subscribe before committing the outbox event. Otherwise the AI
+            # worker can publish to Redis before the WebSocket bridge exists.
+            if on_conversation_ready:
+                await on_conversation_ready(str(conversation_id))
 
             message = Message(
                 id=message_id,

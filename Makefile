@@ -1,4 +1,4 @@
-.PHONY: build-all build-auth-service build-inventory-service build-notification-service build-order-service build-search-service build-user-service k8s-debezium-forward k8s-debezium-register k8s-init-image k8s-init
+.PHONY: build-all build-auth-service build-inventory-service build-notification-service build-order-service build-search-service build-user-service k8s-debezium-forward k8s-debezium-register k8s-init-image k8s-init init-accounts
 
 IMAGE_REPO ?= werayco
 TOPIC ?= inventory
@@ -39,6 +39,9 @@ gen-secret:
 
 auth:
 	docker logs -f auth_service
+
+init-accounts:
+	docker exec -it auth_service python -m app.services.run_script
 
 payment:
 	docker logs -f payment_service

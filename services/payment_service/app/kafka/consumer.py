@@ -46,12 +46,12 @@ class KafkaConsumer:
         return None
 
     async def consume(self):
-        self.consumer.subscribe(["order", "auth"])
+        self.consumer.subscribe(["order", "auth", "chat"])
         self._running = True
         loop = asyncio.get_event_loop()
         try:
             while self._running:
-                msg = await loop.run_in_executor(None, self.consumer.poll, 1.0)
+                msg = await loop.run_in_executor(None, self.consumer.poll, 0.1)
                 if msg is None:
                     continue
 
@@ -71,6 +71,12 @@ class KafkaConsumer:
                     if event_type == "order.created":
                         async with AsyncSessionLocal() as db:
                             await PaymentProcessorController.process_payment(value, db)
+                    elif event_type == "transfer.initiate.requested":
+                        async with AsyncSessionLocal() as db:
+                            await PaymentProcessorController.process_transfer_request(value, db)
+                    elif event_type == "transfer.confirm.requested":
+                        async with AsyncSessionLocal() as db:
+                            await PaymentProcessorController.process_transfer_confirmation(value, db)
                     elif event_type == "buyer.registered":
                         async with AsyncSessionLocal() as db:
                             await PaymentProcessorController.create_buyer_wallet_from_event(

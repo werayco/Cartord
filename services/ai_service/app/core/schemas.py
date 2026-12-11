@@ -20,7 +20,7 @@ class Roles(Enum):
 
 
 class IntentClassification(BaseModel):
-    intent: Literal["place_order", "check_balance", "general"] = Field(
+    intent: Literal["place_order", "check_balance", "transfer_money", "general"] = Field(
         description="The single best-matching intent for the customer's latest message."
     )
     product_query: str | None = Field(
@@ -30,6 +30,8 @@ class IntentClassification(BaseModel):
     quantity: int | None = Field(
         default=None, description="Quantity the customer explicitly mentioned, if any."
     )
+    recipient_name: str | None = None
+    amount: str | None = None
 
 
 class OrderSlots(BaseModel):
@@ -39,6 +41,11 @@ class OrderSlots(BaseModel):
     quantity: int | None = Field(
         default=None, description="Quantity (it is an integer), if mentioned."
     )
+
+
+class TransferSlots(BaseModel):
+    recipient_name: str | None = None
+    amount: str | None = None
 
 
 
