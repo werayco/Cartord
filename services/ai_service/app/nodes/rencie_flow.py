@@ -1,5 +1,3 @@
-# services/ai_service/app/nodes/rencie_flow.py
-
 import re
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
@@ -60,7 +58,7 @@ slot_llm = ChatGroq(
 def mask_email(email: str) -> str:
     try:
         local, domain = email.split("@", 1)
-        return f"{local[:1]}***@{domain[:1]}***{domain[domain.rfind('.'):]}"
+        return f"{local[:1]}***@{domain[:1]}***{domain[domain.rfind('.') :]}"
 
     except ValueError:
         return "***"
@@ -90,7 +88,9 @@ def is_cancel(value: str) -> bool:
     if normalized in CANCEL_WORDS:
         return True
 
-    return normalized.startswith(("okay ", "ok ", "alright ")) and normalized.split(" ", 1)[1] in {
+    return normalized.startswith(("okay ", "ok ", "alright ")) and normalized.split(
+        " ", 1
+    )[1] in {
         "cancel",
         "stop",
         "never mind",
@@ -159,11 +159,13 @@ async def collect_transfer_details(
     config: RunnableConfig,
 ) -> Command:
     writer = get_stream_writer()
-    writer({
-        "type": "thought",
-        "node": "collect_transfer_details",
-        "message": "Checking the recipient and transfer amount...",
-    })
+    writer(
+        {
+            "type": "thought",
+            "node": "collect_transfer_details",
+            "message": "Checking the recipient and transfer amount...",
+        }
+    )
     draft = dict(state.get("transfer_draft") or {})
 
     if draft.get("recipient_query") and not draft.get("recipient"):
@@ -187,11 +189,7 @@ async def collect_transfer_details(
         missing.append("how much you would like to send")
 
     answer = interrupt(
-        {
-            "question": (
-                f"Sure, could you tell me {' and '.join(missing)}?"
-            )
-        }
+        {"question": (f"Sure, could you tell me {' and '.join(missing)}?")}
     )
 
     text = str(answer).strip()
@@ -199,9 +197,6 @@ async def collect_transfer_details(
     if is_cancel(text):
         return cancelled()
 
-    # If a recipient lookup already failed and the next response is not an
-    # explicit cancellation, stop interpreting it as transfer input. The
-    # general agent can handle the user's new intent instead.
     if draft.get("name_attempts"):
         return Command(
             goto="general_agent",
@@ -250,11 +245,13 @@ async def collect_transfer_details(
 
 async def validate_recipient(state: AgentState) -> Command:
     writer = get_stream_writer()
-    writer({
-        "type": "thought",
-        "node": "validate_recipient",
-        "message": "Looking up the recipient...",
-    })
+    writer(
+        {
+            "type": "thought",
+            "node": "validate_recipient",
+            "message": "Looking up the recipient...",
+        }
+    )
     draft = dict(state.get("transfer_draft") or {})
     query = str(draft.get("recipient_query", "")).strip()
 
@@ -314,19 +311,20 @@ async def validate_recipient(state: AgentState) -> Command:
 
 async def confirm_recipient(state: AgentState) -> Command:
     writer = get_stream_writer()
-    writer({
-        "type": "thought",
-        "node": "confirm_recipient",
-        "message": "Preparing the recipient details for confirmation...",
-    })
+    writer(
+        {
+            "type": "thought",
+            "node": "confirm_recipient",
+            "message": "Preparing the recipient details for confirmation...",
+        }
+    )
     draft = dict(state.get("transfer_draft") or {})
     candidates = draft.get("candidates") or []
 
     answer = interrupt(
         {
             "question": (
-                "Please confirm the recipient, or choose the matching "
-                "person by number."
+                "Please confirm the recipient, or choose the matching person by number."
             ),
             "cards": [
                 recipient_choices(candidates),
@@ -364,9 +362,7 @@ async def confirm_recipient(state: AgentState) -> Command:
             update={
                 "transfer_draft": draft,
                 "messages": [
-                    AIMessage(
-                        content="Okay, let's try the recipient name again."
-                    )
+                    AIMessage(content="Okay, let's try the recipient name again.")
                 ],
             },
         )
@@ -375,8 +371,7 @@ async def confirm_recipient(state: AgentState) -> Command:
 
     draft["recipient"] = {
         "id": str(selected["id"]),
-        "full_name": selected.get("full_name")
-        or selected.get("name", ""),
+        "full_name": selected.get("full_name") or selected.get("name", ""),
         "email_masked": mask_email(selected.get("email", "")),
     }
 
@@ -388,11 +383,13 @@ async def confirm_recipient(state: AgentState) -> Command:
 
 async def check_transfer_wallet(state: AgentState) -> Command:
     writer = get_stream_writer()
-    writer({
-        "type": "thought",
-        "node": "check_transfer_wallet",
-        "message": "Checking the transfer amount and wallet requirements...",
-    })
+    writer(
+        {
+            "type": "thought",
+            "node": "check_transfer_wallet",
+            "message": "Checking the transfer amount and wallet requirements...",
+        }
+    )
     draft = dict(state.get("transfer_draft") or {})
     amount = parse_amount(str(draft.get("amount", "")))
 
@@ -406,8 +403,7 @@ async def check_transfer_wallet(state: AgentState) -> Command:
                 "messages": [
                     AIMessage(
                         content=(
-                            "That amount is invalid. "
-                            "Please enter a positive amount."
+                            "That amount is invalid. Please enter a positive amount."
                         )
                     )
                 ],
@@ -415,10 +411,7 @@ async def check_transfer_wallet(state: AgentState) -> Command:
         )
 
     if amount > MAX_TRANSFER_AMOUNT:
-        return cancelled(
-            f"The maximum transfer amount is "
-            f"{MAX_TRANSFER_AMOUNT:,.2f}."
-        )
+        return cancelled(f"The maximum transfer amount is {MAX_TRANSFER_AMOUNT:,.2f}.")
 
     draft["amount"] = str(amount)
     draft.setdefault("idempotency_key", str(uuid4()))
@@ -431,11 +424,13 @@ async def check_transfer_wallet(state: AgentState) -> Command:
 
 async def request_transfer_otp(state: AgentState) -> Command:
     writer = get_stream_writer()
-    writer({
-        "type": "thought",
-        "node": "request_transfer_otp",
-        "message": "Creating the secure transfer request and sending your OTP...",
-    })
+    writer(
+        {
+            "type": "thought",
+            "node": "request_transfer_otp",
+            "message": "Creating the secure transfer request and sending your OTP...",
+        }
+    )
     draft = dict(state.get("transfer_draft") or {})
 
     transfer_id = draft.setdefault("transfer_id", str(uuid4()))
@@ -460,11 +455,13 @@ async def request_transfer_otp(state: AgentState) -> Command:
 
 async def confirm_transfer(state: AgentState) -> Command:
     writer = get_stream_writer()
-    writer({
-        "type": "thought",
-        "node": "confirm_transfer",
-        "message": "Waiting for your OTP to authorize the transfer...",
-    })
+    writer(
+        {
+            "type": "thought",
+            "node": "confirm_transfer",
+            "message": "Waiting for your OTP to authorize the transfer...",
+        }
+    )
     draft = dict(state.get("transfer_draft") or {})
 
     answer = interrupt(
@@ -488,18 +485,23 @@ async def confirm_transfer(state: AgentState) -> Command:
     )
 
     otp = str(answer).strip()
-    transfer_url = (
-        f"{settings.PAYMENT_BASE_URL}/transfers/"
-        f"{draft['transfer_id']}"
-    )
+    transfer_url = f"{settings.PAYMENT_BASE_URL}/transfers/{draft['transfer_id']}"
 
     if is_cancel(otp):
-        await enqueue_ai_event("transfer.cancel.requested", state, {"transfer_id": draft["transfer_id"], "sender_id": str(state["user_id"])})
+        await enqueue_ai_event(
+            "transfer.cancel.requested",
+            state,
+            {"transfer_id": draft["transfer_id"], "sender_id": str(state["user_id"])},
+        )
 
         return cancelled()
 
     if otp.lower() == "resend":
-        await enqueue_ai_event("transfer.otp.resend.requested", state, {"transfer_id": draft["transfer_id"], "sender_id": str(state["user_id"])})
+        await enqueue_ai_event(
+            "transfer.otp.resend.requested",
+            state,
+            {"transfer_id": draft["transfer_id"], "sender_id": str(state["user_id"])},
+        )
         message = "I've requested a new OTP to be sent to your email."
         return Command(
             goto="confirm_transfer",
@@ -516,23 +518,39 @@ async def confirm_transfer(state: AgentState) -> Command:
                 "transfer_draft": draft,
                 "messages": [
                     AIMessage(
-                        content=(
-                            "Please enter only the digits from "
-                            "the OTP email."
-                        )
+                        content=("Please enter only the digits from the OTP email.")
                     )
                 ],
             },
         )
 
-    await enqueue_ai_event("transfer.confirm.requested", state, {"transfer_id": draft["transfer_id"], "sender_id": str(state["user_id"]), "otp": otp})
-    writer({
-        "type": "thought",
-        "node": "confirm_transfer",
-        "message": "Your OTP was submitted. The payment service is processing the transfer securely...",
-    })
-    return Command(goto=END, update={"transfer_draft": {}, "messages": [AIMessage(content="Your OTP has been submitted. The payment service is processing the transfer atomically. You will receive the result shortly.")]})
-
+    await enqueue_ai_event(
+        "transfer.confirm.requested",
+        state,
+        {
+            "transfer_id": draft["transfer_id"],
+            "sender_id": str(state["user_id"]),
+            "otp": otp,
+        },
+    )
+    writer(
+        {
+            "type": "thought",
+            "node": "confirm_transfer",
+            "message": "Your OTP was submitted. The payment service is processing the transfer securely...",
+        }
+    )
+    return Command(
+        goto=END,
+        update={
+            "transfer_draft": {},
+            "messages": [
+                AIMessage(
+                    content="Your OTP has been submitted. The payment service is processing the transfer atomically. You will receive the result shortly."
+                )
+            ],
+        },
+    )
 
 
 async def rencie_flow(

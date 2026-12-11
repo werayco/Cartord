@@ -225,8 +225,8 @@ export class ChatSocket {
   }
 
   stop() {
-    // Closing the active socket stops delivery of the current stream. The
-    // reconnect path restores the connection for the next message.
+
+
     this.ws?.close();
   }
 }

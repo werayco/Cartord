@@ -23,7 +23,7 @@ export default function ProductDetail() {
 
   useEffect(() => {
     if (product) pushRecent(product);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [product?.sku]);
 
   useEffect(() => {

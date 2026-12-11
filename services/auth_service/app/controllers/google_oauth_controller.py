@@ -54,23 +54,33 @@ async def exchange_code(code: str) -> dict[str, Any]:
         ) as response:
             payload = await response.json()
             if response.status >= 400:
-                raise HTTPException(status_code=502, detail="Google token exchange failed")
+                raise HTTPException(
+                    status_code=502, detail="Google token exchange failed"
+                )
         access_token = payload.get("access_token")
         if not access_token:
-            raise HTTPException(status_code=502, detail="Google did not return an access token")
+            raise HTTPException(
+                status_code=502, detail="Google did not return an access token"
+            )
         async with session.get(
             GOOGLE_USERINFO_URL,
             headers={"Authorization": f"Bearer {access_token}"},
         ) as response:
             profile = await response.json()
             if response.status >= 400:
-                raise HTTPException(status_code=502, detail="Google profile lookup failed")
+                raise HTTPException(
+                    status_code=502, detail="Google profile lookup failed"
+                )
     if not profile.get("email") or not profile.get("email_verified", False):
-        raise HTTPException(status_code=400, detail="Google account email is not verified")
+        raise HTTPException(
+            status_code=400, detail="Google account email is not verified"
+        )
     return profile
 
 
-async def login_or_create(profile: dict[str, Any], role: str, db: AsyncSession) -> dict[str, Any]:
+async def login_or_create(
+    profile: dict[str, Any], role: str, db: AsyncSession
+) -> dict[str, Any]:
     email = profile["email"].lower()
     model = Buyer if role == "buyer" else Seller
     result = await db.execute(select(model).where(model.email == email))
@@ -80,7 +90,9 @@ async def login_or_create(profile: dict[str, Any], role: str, db: AsyncSession) 
         base = (email.split("@", 1)[0] or "google-user")[:40]
         username = base
         suffix = 0
-        while (await db.execute(select(model).where(model.username == username))).scalar_one_or_none():
+        while (
+            await db.execute(select(model).where(model.username == username))
+        ).scalar_one_or_none():
             suffix += 1
             username = f"{base[:32]}-{suffix}"
         values = {
@@ -101,10 +113,27 @@ async def login_or_create(profile: dict[str, Any], role: str, db: AsyncSession) 
         user.profile_picture_url = profile.get("picture") or user.profile_picture_url
     await db.flush()
     if created:
-        db.add(OutboxEvent(
-            event_type=f"{role}.registered",
-            aggregate_id=str(user.id),
-            payload={"user_id": str(user.id), "email": email, "name": user.name, "source": "google"},
-        ))
+        db.add(
+            OutboxEvent(
+                event_type=f"{role}.registered",
+                aggregate_id=str(user.id),
+                payload={
+                    "user_id": str(user.id),
+                    "email": email,
+                    "name": user.name,
+                    "source": "google",
+                },
+            )
+        )
     await db.commit()
-    return {**(await get_tokens(user)), "user": {"id": str(user.id), "email": user.email, "name": user.name, "username": user.username, "role": role, "profile_picture_url": user.profile_picture_url}}
+    return {
+        **(await get_tokens(user)),
+        "user": {
+            "id": str(user.id),
+            "email": user.email,
+            "name": user.name,
+            "username": user.username,
+            "role": role,
+            "profile_picture_url": user.profile_picture_url,
+        },
+    }

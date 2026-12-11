@@ -23,12 +23,3 @@ class UserMemory(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-
-    # __table_args__ = (
-    #     Index(
-    #         "user_memories_user_content_tsv_idx",
-    #         "user_id",
-    #         "content_tsv",
-    #         postgresql_using="gin",
-    #     ),
-    # )

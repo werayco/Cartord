@@ -527,7 +527,7 @@
     .chat-reference-main { animation: landing-fluid-drift 24s ease-in-out infinite alternate; }
   }
 }
-/* Content-sized assistant chat bubbles */
+
 .chat-message-row { display: flex; width: 100%; }
 .chat-message-row.user { justify-content: flex-end; }
 .chat-message-row.assistant { justify-content: flex-start; }

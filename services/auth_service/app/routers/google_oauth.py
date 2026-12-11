@@ -2,7 +2,11 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.controllers.google_oauth_controller import authorization_url, exchange_code, login_or_create
+from app.controllers.google_oauth_controller import (
+    authorization_url,
+    exchange_code,
+    login_or_create,
+)
 from app.core.config import settings
 from app.db.session import get_db
 from app.db.redis_client import redis_client
@@ -25,6 +29,7 @@ async def google_callback(
     redis_client.delete(f"google_oauth_state:{state}")
     if role not in {"buyer", "seller"}:
         from fastapi import HTTPException
+
         raise HTTPException(status_code=400, detail="Invalid or expired OAuth state")
     profile = await exchange_code(code)
     result = await login_or_create(profile, role, db)

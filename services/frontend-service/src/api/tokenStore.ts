@@ -26,7 +26,7 @@ function removeStored(kind: StorageKind) {
   try {
     window[kind].removeItem(KEY);
   } catch {
-    // Storage may be disabled by the browser.
+
   }
 }
 
@@ -50,7 +50,7 @@ export const tokenStore = {
     try {
       window[storageKind].setItem(KEY, JSON.stringify(next));
     } catch {
-      // The signed-in session can continue in memory.
+
     }
   },
   clear() {

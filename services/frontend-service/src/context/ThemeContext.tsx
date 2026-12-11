@@ -19,7 +19,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem(storageKey, String(darkMode));
     } catch {
-      // The theme still works for the current session.
+
     }
   }, [darkMode]);
 
