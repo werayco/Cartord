@@ -78,7 +78,7 @@ class SellerOut(BaseModel):
     username: str
     role: str
     phone_number: str | None = None
-    profile_picture_url: str | None = None
+    profile_picture: str | None = Field(default=None, validation_alias="profile_picture_url", serialization_alias="profile_picture")
     model_config = {"from_attributes": True}
 
 
@@ -94,6 +94,15 @@ class BuyerOut(BaseModel):
     username: str
     name: str
     shipping_address: str | None
+    phone_number: str | None = None
+    profile_picture: str | None = Field(default=None, validation_alias="profile_picture_url", serialization_alias="profile_picture")
+
+
+class ProfileUpdateRequest(BaseModel):
+    name: str | None = None
+    email: str | None = None
+    username: str | None = None
+    shipping_address: str | None = None
     phone_number: str | None = None
     profile_picture_url: str | None = None
     id: UUID

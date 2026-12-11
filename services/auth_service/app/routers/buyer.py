@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.controllers.buyer_controller import BuyerController
@@ -13,6 +13,7 @@ from app.core.schemas import (
     RefreshRequest,
     RegisterRequest,
     UpdateUser,
+    ProfileUpdateRequest,
 )
 from app.core.utils import cache_refresh_tokens, get_current_user_dep
 from app.db.session import get_db
@@ -83,7 +84,7 @@ async def change_password(
 
 @buyer_router.patch("/update")
 async def update_user(
-    payload: UpdateUser,
+    payload: dict = Body(...),
     current_user: Buyer = Depends(get_current_user_dep(Buyer)),
     db: AsyncSession = Depends(get_db),
 ):

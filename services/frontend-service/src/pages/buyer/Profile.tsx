@@ -9,6 +9,7 @@ import { GapNotice, InlineError, InlineSuccess } from "../../components/ui/feedb
 import { ChangePasswordCard } from "../shared/AccountSecurity";
 import { email as isEmail, hasErrors, required, type Errors } from "../../lib/validate";
 import { initials } from "../../lib/format";
+import { Icon } from "../../components/ui/Icon";
 
 export default function BuyerProfile() {
   const { user, reloadUser } = useAuth();
@@ -22,6 +23,16 @@ export default function BuyerProfile() {
   }, [user]);
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const uploadProfilePicture = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setMsg({ err: "Please select an image file." });
+    if (file.size > 5 * 1024 * 1024) return setMsg({ err: "Profile pictures must be 5 MB or smaller." });
+    const reader = new FileReader();
+    reader.onload = () => setForm((current) => ({ ...current, profile_picture_url: String(reader.result) }));
+    reader.readAsDataURL(file);
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -54,7 +65,13 @@ export default function BuyerProfile() {
       <div className="grid gap-6 xl:grid-cols-2">
         <form onSubmit={submit} className="card space-y-4 p-6" noValidate>
           <div className="flex items-center gap-4">
-            {form.profile_picture_url ? <img src={form.profile_picture_url} alt="Profile" className="h-16 w-16 rounded-full object-cover" /> : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-xl font-bold text-white">{initials(user?.name || "?")}</span>}
+            <div className="relative">
+              {form.profile_picture_url ? <img src={form.profile_picture_url} alt="Profile" className="h-16 w-16 rounded-full object-cover" /> : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-xl font-bold text-white">{initials(user?.name || "?")}</span>}
+              <label className="absolute -bottom-1 -right-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-surface bg-white text-ink shadow-md transition hover:scale-105 hover:bg-brand-50 dark:border-surface dark:bg-white dark:text-ink" title="Upload profile picture">
+                <Icon name="edit" size={13} />
+                <input type="file" accept="image/*" className="sr-only" onChange={uploadProfilePicture} />
+              </label>
+            </div>
             <div>
               <p className="font-bold">{user?.name}</p>
               <p className="text-sm text-ink/60">@{user?.username}</p>
@@ -65,7 +82,6 @@ export default function BuyerProfile() {
           <Input label="Username" value={user?.username ?? ""} disabled hint="Your username is your sign-in name and can't be changed here." readOnly />
           <Input label="Shipping address" value={form.shipping_address} onChange={set("shipping_address")} error={errors.shipping_address} />
           <Input label="Phone number" type="tel" value={form.phone_number} onChange={set("phone_number")} />
-          <Input label="Profile picture URL" type="url" value={form.profile_picture_url} onChange={set("profile_picture_url")} hint="Use a hosted image URL." />
           <InlineError message={msg.err} />
           <InlineSuccess message={msg.ok} />
           <Button type="submit" loading={busy}>Save changes</Button>
