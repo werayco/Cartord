@@ -31,6 +31,11 @@ class Settings(BaseSettings):
 
     AI_AGENT_SECRET_HASH: str = ""
 
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REDIRECT_URI: str = "http://localhost:9001/api/v1/auth/google/callback"
+    FRONTEND_BASE_URL: str = "http://localhost:8081"
+
     class Config:
         env_file = ".env"
 

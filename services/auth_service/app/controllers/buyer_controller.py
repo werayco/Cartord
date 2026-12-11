@@ -7,6 +7,7 @@ from app.core.schemas import (
     LoginRequest,
     MFALoginRequest,
     RegisterRequest,
+    ProfileUpdateRequest,
 )
 from app.core.utils import get_tokens, hash_password, verify_password
 from app.models.buyer import Buyer
@@ -71,9 +72,10 @@ class BuyerController:
 
     @staticmethod
     async def update_user(
-        payload: RegisterRequest, db: AsyncSession, current_user: Buyer
+        payload: dict, db: AsyncSession, current_user: Buyer
     ):
-        update_data = payload.model_dump(exclude_unset=True, exclude={"password"})
+        allowed = {"name", "email", "username", "shipping_address", "phone_number", "profile_picture_url"}
+        update_data = {k: v for k, v in payload.items() if k in allowed and v is not None}
 
         if "email" in update_data or "username" in update_data:
             result = await db.execute(

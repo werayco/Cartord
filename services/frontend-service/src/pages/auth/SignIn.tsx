@@ -9,6 +9,7 @@ import { Icon } from "../../components/ui/Icon";
 import { InlineError, InlineSuccess } from "../../components/ui/feedback";
 import { homeFor } from "../../lib/routes";
 import { required, hasErrors, type Errors } from "../../lib/validate";
+import { config } from "../../config/env";
 
 type LoginRole = Exclude<Role, "admin">;
 
@@ -74,6 +75,10 @@ export default function SignIn() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const continueWithGoogle = () => {
+    window.location.assign(`${config.services.auth}/api/v1/auth/google/login?role=${role}`);
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const next: Errors = { username: required(username, "Username"), password: required(password, "Password") };
@@ -122,6 +127,10 @@ export default function SignIn() {
           <InlineError message={apiError} />
           <Button type="submit" className="auth-submit w-full !rounded-[5px]" loading={busy}>Sign in</Button>
         </form>
+        <div className="flex items-center gap-3 text-xs text-ink/45"><span className="h-px flex-1 bg-ink/10" /><span>or</span><span className="h-px flex-1 bg-ink/10" /></div>
+        <Button type="button" variant="secondary" className="w-full !rounded-[5px]" onClick={continueWithGoogle}>
+          <span className="mr-2 text-base font-semibold">G</span> Continue with Google
+        </Button>
       </div>
     </div>
   );

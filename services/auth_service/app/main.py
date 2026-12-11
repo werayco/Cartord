@@ -10,7 +10,7 @@ from app.controllers.seller_controller import SellerController
 from app.core.config import settings
 from app.db.redis_client import redis_client
 from app.db.session import Base, engine
-from app.routers import admin_router, buyer_router, internal_router, seller_router, password_reset_router
+from app.routers import admin_router, buyer_router, internal_router, seller_router, password_reset_router, google_oauth_router
 from app.services.telemetry import setup_telemetry
 
 if settings.SENTRY_DSN and "@" in settings.SENTRY_DSN:
@@ -69,3 +69,4 @@ app.include_router(buyer_router)
 app.include_router(admin_router)
 app.include_router(internal_router)
 app.include_router(password_reset_router)
+app.include_router(google_oauth_router)

@@ -95,6 +95,6 @@ export function normalizeUser(raw: unknown): SessionUser {
     email: String(r.email ?? ""),
     shipping_address: r.shipping_address ? String(r.shipping_address) : undefined,
     phone_number: r.phone_number ? String(r.phone_number) : undefined,
-    profile_picture_url: r.profile_picture_url ? String(r.profile_picture_url) : undefined,
+    profile_picture_url: (r.profile_picture_url ?? r.profile_picture) ? String(r.profile_picture_url ?? r.profile_picture) : undefined,
   };
 }

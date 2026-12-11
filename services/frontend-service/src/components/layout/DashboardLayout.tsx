@@ -140,8 +140,8 @@ export function DashboardLayout({ variant, nav }: { variant: Variant; nav: NavIt
             <ThemeToggle />
             <span className={`hidden rounded-full px-2.5 py-1 text-xs font-bold sm:inline ${t.badge}`}>{t.label}</span>
             <span className="flex items-center gap-2 text-sm font-semibold">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
-                {initials(user?.name || user?.username || "?")}
+              <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-brand-600 text-xs font-bold text-white">
+                {user?.profile_picture_url ? <img src={user.profile_picture_url} alt="Profile" className="h-full w-full object-cover" /> : initials(user?.name || user?.username || "?")}
               </span>
               <span className="hidden max-w-[10rem] truncate sm:inline">{user?.name || user?.username}</span>
             </span>
