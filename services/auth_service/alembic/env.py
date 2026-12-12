@@ -10,9 +10,16 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 
-ENV_PATH = Path(__file__).resolve().parents[3] / "shared" / "compose_files" / ".env"
+ENV_PATH = next(
+    (
+        parent / "shared" / "compose_files" / ".env"
+        for parent in Path(__file__).resolve().parents
+        if (parent / "shared" / "compose_files" / ".env").is_file()
+    ),
+    None,
+)
 
-if ENV_PATH.is_file():
+if ENV_PATH is not None:
     load_dotenv(dotenv_path=ENV_PATH, override=False)
 
 
