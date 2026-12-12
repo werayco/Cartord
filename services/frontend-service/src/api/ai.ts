@@ -224,9 +224,9 @@ export class ChatSocket {
     this.ws?.close();
   }
 
-  stop() {
-
-
-    this.ws?.close();
+  stop(messageId: string) {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify({ type: "cancel", message_id: messageId }));
+    }
   }
 }

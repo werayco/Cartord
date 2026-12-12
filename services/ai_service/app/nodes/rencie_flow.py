@@ -16,6 +16,7 @@ from app.core.schemas import TransferSlots
 from app.services.agent_state import AgentState
 from app.services.agent_tools import call_service
 from app.services.outbox import enqueue_ai_event
+from app.services.llm_observability import ainvoke_with_metrics
 
 
 CANCEL_WORDS = {
@@ -214,7 +215,8 @@ async def collect_transfer_details(
         draft["recipient_query"] = text
 
     else:
-        slots: TransferSlots = await slot_llm.ainvoke(
+        slots: TransferSlots = await ainvoke_with_metrics(
+            slot_llm,
             [
                 SystemMessage(
                     content=(
@@ -225,6 +227,7 @@ async def collect_transfer_details(
                 ),
                 HumanMessage(content=text),
             ],
+            "slot",
             config,
         )
 

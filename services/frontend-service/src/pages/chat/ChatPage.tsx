@@ -40,7 +40,17 @@ interface PendingMessage {
   messageId: string;
 }
 
-const WAIT_MS = 60_000;
+// Reasoning-enabled models can spend more than a minute before the first
+// visible answer token. Keep the client request alive long enough for the
+// server-side stream to finish instead of appending a false timeout error.
+const WAIT_MS = 180_000;
+const INITIAL_THOUGHTS = [
+  "Processing your request...",
+  "Understanding what you need...",
+  "Checking the relevant Cartord information...",
+  "Planning the best answer...",
+  "Putting the response together...",
+];
 const historyLabels = ["Today", "Yesterday", "Last 7 days", "Older"] as const;
 type HistoryLabel = (typeof historyLabels)[number];
 
@@ -336,7 +346,7 @@ export default function ChatPage() {
     if (socket.current?.send(text, messageId, serverId)) {
       updateAssistantMessage(convId, messageId, (message) => ({
         ...message,
-        thoughts: [],
+        thoughts: INITIAL_THOUGHTS,
         isThinking: true,
         thoughtTickerVisible: true,
       }));
@@ -356,13 +366,21 @@ export default function ChatPage() {
   };
 
   const stopResponse = () => {
-    if (pendingRef.current?.messageId) {
-      stoppedMessageIds.current.add(pendingRef.current.messageId);
-    }
+    const messageId = pendingRef.current?.messageId;
+    const conversationId = pendingRef.current?.conversationId;
+    if (messageId) stoppedMessageIds.current.add(messageId);
     window.clearTimeout(timer.current);
+    if (conversationId && messageId) {
+      updateAssistantMessage(conversationId, messageId, (message) => ({
+        ...message,
+        thoughts: ["Stopped"],
+        isThinking: false,
+        thoughtTickerVisible: true,
+      }));
+    }
     setWaiting(false);
     pendingRef.current = null;
-    socket.current?.stop();
+    if (messageId) socket.current?.stop(messageId);
   };
 
   const send = (e?: FormEvent) => {
@@ -555,7 +573,7 @@ export default function ChatPage() {
                 <Icon name="star" size={14} /> AI Assistant
               </span>
               {waiting ? (
-                <button type="button" onClick={stopResponse} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-red-600 text-white hover:bg-red-700" aria-label="Stop response" title="Stop response">
+                <button type="button" onClick={stopResponse} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-500 text-slate-950 shadow-sm hover:bg-amber-400" aria-label="Stop response" title="Stop response">
                   <span className="h-3.5 w-3.5 rounded-sm bg-current" />
                 </button>
               ) : (
