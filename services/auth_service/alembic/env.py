@@ -44,8 +44,6 @@ if not db_url:
         ".env file or a Kubernetes Secret."
     )
 
-# The local Compose database hostname is reachable as localhost when Alembic
-# runs on the host. Kubernetes service DNS names must remain unchanged.
 if "@postgres:" in db_url:
     db_url = db_url.replace("@postgres:", "@localhost:", 1)
 
