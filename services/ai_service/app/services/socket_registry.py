@@ -1,55 +1,1 @@
-import asyncio
-
-from fastapi import WebSocket
-
-from app.core.logging import logger
-from app.db.redis_client import redis_client
-
-
-def conversation_channel(conversation_id: str) -> str:
-    return f"conv:{conversation_id}"
-
-
-class ConversationBridge:
-    def __init__(self, websocket: WebSocket):
-        self._websocket = websocket
-        self._tasks: dict[str, asyncio.Task] = {}
-
-    async def ensure_subscribed(self, conversation_id: str) -> None:
-        if conversation_id in self._tasks:
-            return
-        self._tasks[conversation_id] = asyncio.create_task(
-            self._listen(conversation_id)
-        )
-
-    async def _listen(self, conversation_id: str) -> None:
-        channel = conversation_channel(conversation_id)
-        pubsub = redis_client.pubsub()
-        try:
-            await pubsub.subscribe(channel)
-            logger.info(f"Subscribed to {channel}")
-            async for message in pubsub.listen():
-                if message["type"] != "message":
-                    continue
-                await self._websocket.send_text(message["data"])
-        except asyncio.CancelledError:
-            pass
-        except Exception as e:
-            logger.error(f"Redis listener error for {channel}: {e}")
-        finally:
-            try:
-                await pubsub.unsubscribe(channel)
-                await pubsub.close()
-            except Exception:
-                pass
-            logger.info(f"Unsubscribed from {channel}")
-
-    async def close(self) -> None:
-        for task in self._tasks.values():
-            task.cancel()
-        for task in self._tasks.values():
-            try:
-                await task
-            except asyncio.CancelledError:
-                pass
-        self._tasks.clear()
+import asynciofrom fastapi import WebSocketfrom app.core.logging import loggerfrom app.db.redis_client import redis_clientdef conversation_channel(conversation_id: str) -> str:    return f"conv:{conversation_id}"class ConversationBridge:    def __init__(self, websocket: WebSocket):        self._websocket = websocket        self._tasks: dict[str, asyncio.Task] = {}        self._ready: dict[str, asyncio.Event] = {}    async def ensure_subscribed(self, conversation_id: str) -> None:        if conversation_id in self._tasks:            return        ready = asyncio.Event()        self._ready[conversation_id] = ready        self._tasks[conversation_id] = asyncio.create_task(self._listen(conversation_id, ready))        await ready.wait()    async def _listen(self, conversation_id: str, ready: asyncio.Event) -> None:        channel = conversation_channel(conversation_id)        pubsub = redis_client.pubsub()        try:            await pubsub.subscribe(channel)            logger.info(f"Subscribed to {channel}")            ready.set()            async for message in pubsub.listen():                if message["type"] != "message":                    continue                await self._websocket.send_text(message["data"])        except asyncio.CancelledError:            ready.set()            pass        except Exception as e:            ready.set()            logger.error(f"Redis listener error for {channel}: {e}")        finally:            try:                await pubsub.unsubscribe(channel)                await pubsub.close()            except Exception:                pass            logger.info(f"Unsubscribed from {channel}")    async def close(self) -> None:        for task in self._tasks.values():            task.cancel()        for task in self._tasks.values():            try:                await task            except asyncio.CancelledError:                pass        self._tasks.clear()        self._ready.clear()

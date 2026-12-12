@@ -1,33 +1,62 @@
 import asyncio
+
 import os
+
 from logging.config import fileConfig
+
 from pathlib import Path
+
 
 from dotenv import load_dotenv
 
+
 ENV_PATH = Path(__file__).resolve().parents[3] / "shared" / "compose_files" / ".env"
-load_dotenv(dotenv_path=ENV_PATH)
+
+if ENV_PATH.is_file():
+    load_dotenv(dotenv_path=ENV_PATH, override=False)
+
 
 from alembic import context
+
 from app.db.session import Base
+
 from app.models import *
+
 from sqlalchemy import pool
+
 from sqlalchemy.engine import Connection
+
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+
 config = context.config
+
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-db_url = os.getenv("AUTH_DATABASE_URL", "").replace("@postgres:", "@localhost:")
+
+db_url = os.getenv("AUTH_DATABASE_URL", "")
+
+if not db_url:
+    raise RuntimeError(
+        "AUTH_DATABASE_URL is not set. Provide it through the local Compose "
+        ".env file or a Kubernetes Secret."
+    )
+
+if "@postgres:" in db_url:
+    db_url = db_url.replace("@postgres:", "@localhost:", 1)
+
 config.set_main_option("sqlalchemy.url", db_url)
+
 
 target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
+
     url = config.get_main_option("sqlalchemy.url")
+
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -40,6 +69,7 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
+
     context.configure(connection=connection, target_metadata=target_metadata)
 
     with context.begin_transaction():
@@ -47,6 +77,7 @@ def do_run_migrations(connection: Connection) -> None:
 
 
 async def run_async_migrations() -> None:
+
     connectable = async_engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
@@ -60,10 +91,12 @@ async def run_async_migrations() -> None:
 
 
 def run_migrations_online() -> None:
+
     asyncio.run(run_async_migrations())
 
 
 if context.is_offline_mode():
     run_migrations_offline()
+
 else:
     run_migrations_online()

@@ -1,4 +1,4 @@
-.PHONY: build-all build-auth-service build-inventory-service build-notification-service build-order-service build-search-service build-user-service k8s-debezium-forward k8s-debezium-register k8s-init-image k8s-init
+.PHONY: build-all build-auth-service build-inventory-service build-notification-service build-order-service build-search-service build-user-service k8s-debezium-forward k8s-debezium-register k8s-init-image k8s-init init-accounts
 
 IMAGE_REPO ?= werayco
 TOPIC ?= inventory
@@ -26,7 +26,7 @@ k8s:
 	helm upgrade --install cartord ./k8s --namespace cartord -f ./k8s/values.yaml --create-namespace
 
 init:
-# 	docker network create mynet
+
 	docker run --rm --network $(NETWORK) -e PYTHONDONTWRITEBYTECODE=1 -v "$(CURDIR)/shared:/app/shared:ro" -w /app python:3.12-slim sh -c "pip install -q --no-cache-dir --root-user-action=ignore -r shared/init_scripts/requirements.txt && python -m shared.init_scripts.debezium_setup && python -m shared.init_scripts.seed && python -m shared.init_scripts.create_topics"
 
 gen:
@@ -39,6 +39,9 @@ gen-secret:
 
 auth:
 	docker logs -f auth_service
+
+init-accounts:
+	docker exec -it auth_service python -m app.services.run_script
 
 payment:
 	docker logs -f payment_service

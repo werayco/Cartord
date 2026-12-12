@@ -67,7 +67,7 @@ export function AssistantShortcut() {
       type="button"
       onClick={() => setOpen((value) => !value)}
       aria-label="Open AI assistant"
-      title="AI assistant"
+      title="Cartord AI"
       aria-expanded={open}
       className="assistant-shortcut action-primary fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full text-white shadow-xl transition hover:scale-105 focus:outline-none focus:ring-4 focus:ring-brand-300"
     >

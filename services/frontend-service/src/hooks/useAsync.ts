@@ -28,7 +28,7 @@ export function useAsync<T>(
         setState({ data: null, error: errorMessage(e), loading: false });
       });
     return () => ctrl.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [...deps, tick, enabled]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);

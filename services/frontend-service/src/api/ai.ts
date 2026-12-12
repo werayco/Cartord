@@ -223,4 +223,10 @@ export class ChatSocket {
     window.clearTimeout(this.timer);
     this.ws?.close();
   }
+
+  stop(messageId: string) {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify({ type: "cancel", message_id: messageId }));
+    }
+  }
 }

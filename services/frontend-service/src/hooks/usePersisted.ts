@@ -14,7 +14,7 @@ export function usePersisted<T>(key: string | null, initial: T) {
     } catch {
       setValue(initial);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [key]);
 
   const set = useCallback(
