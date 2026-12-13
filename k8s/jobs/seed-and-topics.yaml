@@ -14,7 +14,8 @@ spec:
         app.kubernetes.io/name: cartord-init
     spec:
       restartPolicy: Never
-      automountServiceAccountToken: false
+      serviceAccountName: inventory-service
+      automountServiceAccountToken: true
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -23,7 +24,7 @@ spec:
       containers:
         - name: initialize
           image: werayco/cartord-init:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           command:
             - sh
             - -c
@@ -36,6 +37,10 @@ spec:
                   key: INVENTORY_DATABASE_URL
             - name: KAFKA_BOOTSTRAP_SERVERS
               value: cartord-kafka:9092
+            - name: PRODUCT_IMAGE_S3_BUCKET
+              value: cartord-product-images-devrayco
+            - name: PRODUCT_IMAGE_S3_REGION
+              value: us-east-1
           resources:
             requests:
               cpu: 100m

@@ -4,3 +4,7 @@ shared/compose_files/.env.k8s
 .vscode
 services/ai_service/.cache/
 .ruff_cache/
+
+./cartord-secrets.json
+shared/cartord-secret.json
+inventory-s3-policy.json
