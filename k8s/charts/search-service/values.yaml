@@ -3,7 +3,7 @@ replicaCount: 1
 image:
   repository: werayco/search-service
   pullPolicy: Always
-  tag: "87d5a2afc9f210e9be959991fb1dfcfa0d461b0d"
+  tag: "719c6e3ed74ef1c22ce3d97790afb5ba8214250d"
 
 imagePullSecrets: []
 nameOverride: ""
