@@ -3,7 +3,7 @@ replicaCount: 1
 image:
   repository: werayco/inventory-service
   pullPolicy: IfNotPresent
-  tag: "c3c5e3da1e7c6fcb065f639deda8ce64421993f3"
+  tag: "57b864c0864d07bcf391ff52ce9264fd88f2d24e"
 
 imagePullSecrets: []
 nameOverride: ""
