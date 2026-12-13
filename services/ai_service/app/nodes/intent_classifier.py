@@ -31,7 +31,12 @@ classifier_llm = ChatGroq(
 INTENT_SYSTEM_PROMPT = (
     "Classify the customer's latest message into exactly one intent: "
     "'place_order' if they want to buy a new item, 'check_balance' if they're asking "
-    "about their wallet balance, 'transfer_money' if they want to send money to another user, otherwise 'general'. Only fill in product_query, quantity, recipient_name, or amount if explicitly stated."
+    "about their wallet balance, 'transfer_money' if they want to send money to another user, otherwise 'general'. "
+    "Extract recipient_name and amount from the latest message when explicitly stated. "
+    "For example, if the latest message is 'I want to send it to [NAME]', return "
+    "intent='transfer_money', recipient_name='[NAME]', and amount=null. "
+    "Do not infer an amount from earlier messages when the latest message does not state one. "
+    "Only fill in product_query, quantity, recipient_name, or amount when explicitly stated."
 )
 
 
@@ -59,8 +64,10 @@ async def classify_intent(
     )
 
     logger.info(
-        "Intent classifier finished intent=%s duration_ms=%.0f",
+        "Intent classifier finished intent=%s recipient=%s amount=%s duration_ms=%.0f",
         result.intent,
+        result.recipient_name,
+        result.amount,
         (perf_counter() - started_at) * 1000,
     )
 
@@ -87,7 +94,7 @@ async def classify_intent(
         if result.recipient_name:
             draft["recipient_query"] = result.recipient_name
 
-        if result.amount:
+        if result.amount is not None:
             draft["amount"] = result.amount
 
         return Command(

@@ -103,6 +103,10 @@ env:
         key: GLITCHTIP_AUTH_DSN
   - name: PAYMENT_BASE_URL
     value: "http://payment-service:9005/api/v1"
+  - name: PROFILE_PICTURE_S3_BUCKET
+    value: ""
+  - name: PROFILE_PICTURE_S3_REGION
+    value: "us-east-1"
 
 envFrom:
   - secretRef:

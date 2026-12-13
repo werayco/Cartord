@@ -16,6 +16,18 @@ export interface RegisterBuyer {
 export type RegisterSeller = Omit<RegisterBuyer, "shipping_address">;
 
 export const authApi = {
+  async createBuyerProfilePictureUpload(content_type: string, file_size: number) {
+    return request("auth", `${base}/buyer/profile-picture/upload-url`, {
+      method: "POST",
+      body: { content_type, file_size },
+    });
+  },
+  async completeBuyerProfilePictureUpload(object_key: string, content_type: string, file_size: number) {
+    return request("auth", `${base}/buyer/profile-picture/complete`, {
+      method: "POST",
+      body: { object_key, content_type, file_size },
+    });
+  },
   async login(role: Role, username: string, password: string) {
     const data = await request("auth", `${base}/${seg(role)}/login`, {
       method: "POST",

@@ -24,14 +24,32 @@ export default function BuyerProfile() {
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const uploadProfilePicture = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const uploadProfilePicture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) return setMsg({ err: "Please select an image file." });
     if (file.size > 5 * 1024 * 1024) return setMsg({ err: "Profile pictures must be 5 MB or smaller." });
-    const reader = new FileReader();
-    reader.onload = () => setForm((current) => ({ ...current, profile_picture_url: String(reader.result) }));
-    reader.readAsDataURL(file);
+    setBusy(true);
+    setMsg({});
+    try {
+      const intent = await authApi.createBuyerProfilePictureUpload(file.type, file.size);
+      const uploaded = await fetch(intent.upload_url, {
+        method: "PUT",
+        headers: { "Content-Type": file.type, "Content-Length": String(file.size) },
+        body: file,
+      });
+      if (!uploaded.ok) throw new Error("Image upload failed.");
+      const user = await authApi.completeBuyerProfilePictureUpload(
+        intent.object_key, file.type, file.size
+      );
+      setForm((current) => ({ ...current, profile_picture_url: user.profile_picture_url ?? "" }));
+      await reloadUser();
+      setMsg({ ok: "Profile picture updated." });
+    } catch (err) {
+      setMsg({ err: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const submit = async (e: FormEvent) => {
@@ -44,7 +62,6 @@ export default function BuyerProfile() {
     if (form.email !== user.email) patch.email = form.email.trim();
     if (form.shipping_address !== (user.shipping_address ?? "")) patch.shipping_address = form.shipping_address.trim();
     if (form.phone_number !== (user.phone_number ?? "")) patch.phone_number = form.phone_number.trim();
-    if (form.profile_picture_url !== (user.profile_picture_url ?? "")) patch.profile_picture_url = form.profile_picture_url.trim();
     if (Object.keys(patch).length === 0) return setMsg({ ok: "Nothing to update." });
     setBusy(true);
     setMsg({});

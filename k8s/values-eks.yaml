@@ -31,6 +31,30 @@ kafka:
         memory: 1536Mi
 
 auth-service:
+  serviceAccount:
+    create: true
+    name: auth-service
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::310405615855:role/CartordInventoryS3Role
+      eks.amazonaws.com/sts-regional-endpoints: "true"
+  env:
+    - name: OTEL_SERVICE_NAME
+      value: auth_service
+    - name: OTEL_EXPORTER_OTLP_ENDPOINT
+      value: http://otel-collector:4317
+    - name: OTEL_EXPORTER_OTLP_PROTOCOL
+      value: grpc
+    - name: SENTRY_DSN
+      valueFrom:
+        secretKeyRef:
+          name: cartord-secrets
+          key: GLITCHTIP_AUTH_DSN
+    - name: PAYMENT_BASE_URL
+      value: http://payment-service:9005/api/v1
+    - name: PROFILE_PICTURE_S3_BUCKET
+      value: cartord-product-images-devrayco
+    - name: PROFILE_PICTURE_S3_REGION
+      value: us-east-1
   ingress:
     enabled: true
     className: alb
