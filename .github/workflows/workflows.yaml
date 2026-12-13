@@ -113,8 +113,8 @@ jobs:
         run: |
           set -euo pipefail
           for chart in auth-service inventory-service order-service payment-service search-service notification-service ai-service frontend-service; do
-            sed -i -E "s/^([[:space:]]*tag:)[[:space:]]*.*/\\1 \"${IMAGE_TAG}\"/" \\
-              "k8s/charts/${chart}/values.yaml"
+            file="k8s/charts/${chart}/values.yaml"
+            sed -i -E "s/^([[:space:]]*tag:)[[:space:]]*.*/\\1 \"${IMAGE_TAG}\"/" "$file"
           done
 
       - name: Commit deployment update
