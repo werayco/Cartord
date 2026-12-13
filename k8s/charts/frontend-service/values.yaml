@@ -11,7 +11,7 @@ image:
 
   pullPolicy: Always
 
-  tag: "latest"
+  tag: "c3c5e3da1e7c6fcb065f639deda8ce64421993f3"
 
 
 imagePullSecrets: []
