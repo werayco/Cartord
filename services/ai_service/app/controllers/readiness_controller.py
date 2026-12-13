@@ -1,36 +1,52 @@
 import asyncio
-import os
 from typing import Any
-from groq import AsyncGroq
-import redis.asyncio as redis
+
 import asyncpg
-from confluent_kafka.admin import AdminClient
+import redis.asyncio as redis
+from fastapi import APIRouter
+from groq import AsyncGroq
+
+from app.core.config import settings
+
+router = APIRouter(prefix="/api/v1", tags=["health"])
 
 
-async def check_groq() -> dict[str, Any]:
+async def _check_llm() -> dict[str, Any]:
     try:
-        await AsyncGroq(api_key=os.environ["LLM_API_KEY"]).models.list()
-        return {"status": "healthy"}
+        provider = settings.LLM_PROVIDER.lower()
+        if provider == "groq":
+            await AsyncGroq(api_key=settings.LLM_API_KEY).models.list()
+        elif provider == "gemini":
+            from google import genai
+
+            client = genai.Client(api_key=settings.GEMINI_API_KEY)
+            await client.aio.models.embed_content(
+                model=settings.GEMINI_EMBEDDING_MODEL, contents="readiness check"
+            )
+        else:
+            return {"status": "unhealthy", "error": f"Unsupported provider: {provider}"}
+        return {"status": "healthy", "provider": provider}
     except Exception as exc:
         return {"status": "unhealthy", "error": str(exc)}
 
 
-async def check_redis() -> dict[str, Any]:
+async def _check_redis() -> dict[str, Any]:
+    client = None
     try:
-        client = redis.from_url(os.environ.get("REDIS_URL", "redis://redis:6379/0"))
+        client = redis.Redis(host=settings.REDIS_HOST, port=settings.REDIS_PORT)
         await client.ping()
-        await client.aclose()
         return {"status": "healthy"}
     except Exception as exc:
         return {"status": "unhealthy", "error": str(exc)}
+    finally:
+        if client is not None:
+            await client.aclose()
 
 
-async def check_postgres() -> dict[str, Any]:
+async def _check_postgres() -> dict[str, Any]:
     try:
-        database_url = os.environ["DATABASE_URL"].replace(
-            "postgresql+asyncpg://", "postgresql://", 1
-        )
-        conn = await asyncpg.connect(database_url)
+        url = settings.AI_DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://", 1)
+        conn = await asyncpg.connect(url)
         await conn.execute("SELECT 1")
         await conn.close()
         return {"status": "healthy"}
@@ -38,28 +54,23 @@ async def check_postgres() -> dict[str, Any]:
         return {"status": "unhealthy", "error": str(exc)}
 
 
-async def check_kafka() -> dict[str, Any]:
+async def _check_kafka() -> dict[str, Any]:
     try:
-        servers = os.environ.get(
-            "KAFKA_BOOTSTRAP_SERVERS",
-            os.environ.get("KAFKA_BOOTSTRAP_SERVER", "kafka:9092"),
-        )
-        await asyncio.to_thread(
-            lambda: AdminClient({"bootstrap.servers": servers}).list_topics(timeout=5)
-        )
+        from confluent_kafka.admin import AdminClient
+
+        def fetch_metadata() -> None:
+            AdminClient({"bootstrap.servers": settings.KAFKA_BOOTSTRAP_SERVERS}).list_topics(timeout=5)
+
+        await asyncio.to_thread(fetch_metadata)
         return {"status": "healthy"}
     except Exception as exc:
         return {"status": "unhealthy", "error": str(exc)}
 
 
-async def get_readiness() -> dict[str, Any]:
-    groq, kafka, redis, postgres = await asyncio.gather(
-        check_groq(), check_kafka(), check_redis(), check_postgres()
+@router.get("/ready")
+async def readiness() -> dict[str, Any]:
+    llm, kafka, redis_check, postgres = await asyncio.gather(
+        _check_llm(), _check_kafka(), _check_redis(), _check_postgres()
     )
-    checks = {"groq": groq, "kafka": kafka, "redis": redis, "postgres": postgres}
-    return {
-        "status": "ready"
-        if all(c["status"] == "healthy" for c in checks.values())
-        else "degraded",
-        "checks": checks,
-    }
+    checks = {"llm": llm, "kafka": kafka, "redis": redis_check, "postgres": postgres}
+    return {"status": "ready" if all(v["status"] == "healthy" for v in checks.values()) else "degraded", "checks": checks}
