@@ -294,9 +294,10 @@ class KafkaConsumer:
                     )
 
                 elif mode == "messages":
-                    logger.info("the astream returned a 'messages' stream mode")
-
-                    logger.info(f"the data is {data}")
+                    # Per-chunk INFO logging is intentionally disabled because
+                    # it adds overhead and floods the pod logs during streaming.
+                    # logger.info("the astream returned a 'messages' stream mode")
+                    # logger.info(f"the data is {data}")
 
                     message, metadata = data
 
@@ -324,9 +325,10 @@ class KafkaConsumer:
                         )
 
                 elif mode == "updates":
-                    logger.info("the astream returned a 'updates' stream mode")
-
-                    logger.info(f"the data is {data}")
+                    # Per-event INFO logging is intentionally disabled during
+                    # streaming to avoid unnecessary latency and log volume.
+                    # logger.info("the astream returned a 'updates' stream mode")
+                    # logger.info(f"the data is {data}")
 
                     data = _mapping(data)
 
