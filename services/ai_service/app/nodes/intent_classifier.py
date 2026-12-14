@@ -45,6 +45,15 @@ async def classify_intent(
 ) -> Command[
     Literal["collect_order_details", "wallet_balance", "rencie_flow", "general_agent"]
 ]:
+    # A one-word reply to a transfer prompt (for example, "olamide") has no
+    # standalone intent. Keep it inside the pending transfer flow until both
+    # recipient and amount have been collected.
+    transfer_draft = state.get("transfer_draft") or {}
+    if state.get("intent") == "transfer_money" and transfer_draft and not (
+        transfer_draft.get("recipient") and transfer_draft.get("amount")
+    ):
+        return Command(goto="rencie_flow")
+
     latest_user_message = next(
         message
         for message in reversed(state["messages"])
