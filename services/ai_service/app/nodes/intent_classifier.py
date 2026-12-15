@@ -6,23 +6,17 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from langchain_core.runnables import RunnableConfig
 
-from langchain_groq import ChatGroq
-
 from langgraph.types import Command
 
-
-from app.core.config import settings
 from app.core.logging import logger
-
 from app.core.schemas import IntentClassification
-
 from app.services.agent_state import AgentState
+from app.services.llm_factory import get_chat_model
 from app.services.llm_observability import ainvoke_with_metrics
 
 
-classifier_llm = ChatGroq(
-    model="openai/gpt-oss-safeguard-20b",
-    api_key=settings.LLM_API_KEY,
+classifier_llm = get_chat_model(
+    "classifier",
     temperature=0,
     max_tokens=256,
 ).with_structured_output(IntentClassification)

@@ -142,6 +142,10 @@ wsl-ch:
 
 truncate:
 	docker exec -it cartord-pg psql -U rayco -d auth_db -c "TRUNCATE buyer;"
+	docker exec -it cartord-pg psql -U rayco -d auth_db -c "TRUNCATE seller;"
+# 	docker exec -it cartord-pg psql -U rayco -d inventory_db -c "TRUNCATE inventory;"
+
+
 
 git:
 	git add .

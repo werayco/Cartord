@@ -6,7 +6,6 @@ from uuid import uuid4
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
-from langchain_groq import ChatGroq
 from langgraph.config import get_stream_writer
 from langgraph.graph import END
 from langgraph.types import Command, interrupt
@@ -16,21 +15,25 @@ from app.core.schemas import TransferSlots
 from app.services.agent_state import AgentState
 from app.services.agent_tools import call_service
 from app.services.outbox import enqueue_ai_event
+from app.services.llm_factory import get_chat_model
 from app.services.llm_observability import ainvoke_with_metrics
 
 
 CANCEL_WORDS = {
     "cancel",
     "stop",
+    "abort",
+    "skip",
     "never mind",
     "nevermind",
     "no thanks",
-    "okay never mind",
-    "ok never mind",
-    "alright never mind",
-    "okay cancel",
-    "ok cancel",
-    "alright cancel",
+    "dont worry",
+    "do not worry",
+    "forget it",
+    "leave it",
+    "drop it",
+    "no",
+    "nope",
 }
 
 CONFIRM_WORDS = {
@@ -48,9 +51,8 @@ MAX_NAME_ATTEMPTS = 3
 MAX_OTP_ATTEMPTS = 3
 MAX_TRANSFER_AMOUNT = Decimal("5000000")
 
-slot_llm = ChatGroq(
-    model="openai/gpt-oss-safeguard-20b",
-    api_key=settings.LLM_API_KEY,
+slot_llm = get_chat_model(
+    "slot",
     temperature=0,
     max_tokens=512,
 ).with_structured_output(TransferSlots, method="json_mode")
@@ -89,15 +91,10 @@ def is_cancel(value: str) -> bool:
     if normalized in CANCEL_WORDS:
         return True
 
-    return normalized.startswith(("okay ", "ok ", "alright ")) and normalized.split(
-        " ", 1
-    )[1] in {
-        "cancel",
-        "stop",
-        "never mind",
-        "nevermind",
-        "no thanks",
-    }
+    if normalized.startswith(("okay ", "ok ", "alright ", "oh ", "ah ")):
+        return normalized.split(" ", 1)[1] in CANCEL_WORDS
+
+    return False
 
 
 def response_dict(result: Any) -> dict:
@@ -135,8 +132,20 @@ def cancelled(
     return Command(
         goto=END,
         update={
+            "intent": "general",
             "transfer_draft": {},
             "messages": [AIMessage(content=message)],
+        },
+    )
+
+
+def route_to_general(text: str) -> Command:
+    return Command(
+        goto="general_agent",
+        update={
+            "intent": "general",
+            "transfer_draft": {},
+            "messages": [HumanMessage(content=text)],
         },
     )
 
@@ -188,29 +197,22 @@ async def collect_transfer_details(
 
     if not draft.get("amount"):
         missing.append("how much you would like to send")
-
-    answer = interrupt(
-        {"question": (f"Sure, could you tell me {' and '.join(missing)}?")}
+    prompt = draft.pop("prompt", None) or (
+        f"Sure, could you tell me {' and '.join(missing)}?"
     )
+
+    answer = interrupt({"question": prompt})
 
     text = str(answer).strip()
 
     if is_cancel(text):
         return cancelled()
 
-    if draft.get("name_attempts"):
-        return Command(
-            goto="general_agent",
-            update={
-                "transfer_draft": {},
-                "intent": "general",
-            },
-        )
-
     if (
         not draft.get("recipient")
         and not draft.get("recipient_query")
-        and not re.search(r"\d", text)
+        and re.fullmatch(r"[A-Za-z][A-Za-z'-]{1,30}", text)
+        and text.lower() not in {"wait", "hold", "hi", "hello", "hey", "ok", "okay", "yes", "no"}
     ):
         draft["recipient_query"] = text
 
@@ -222,7 +224,9 @@ async def collect_transfer_details(
                     content=(
                         "Extract transfer details as JSON. "
                         "Return recipient_name and amount. "
-                        "Use null for missing values."
+                        "Tolerate minor typos in phrases like 'send money to <name>' "
+                        "(for example, 'totolani' means 'tolani'). "
+                        "Use null for missing values or non-transfer messages like 'wait'."
                     )
                 ),
                 HumanMessage(content=text),
@@ -239,6 +243,9 @@ async def collect_transfer_details(
 
         elif not draft.get("amount") and parse_amount(text):
             draft["amount"] = text
+
+        if not slots.recipient_name and not slots.amount and not parse_amount(text):
+            return route_to_general(text)
 
     return Command(
         goto="collect_transfer_details",
@@ -287,20 +294,14 @@ async def validate_recipient(state: AgentState) -> Command:
 
         draft.pop("recipient_query", None)
         draft["name_attempts"] = attempts
+        draft["prompt"] = (
+            f'I couldn\'t find anyone named "{query}". '
+            "Please check the spelling and try again."
+        )
 
         return Command(
             goto="collect_transfer_details",
-            update={
-                "transfer_draft": draft,
-                "messages": [
-                    AIMessage(
-                        content=(
-                            f'I couldn\'t find anyone named "{query}". '
-                            "Please check the spelling and try again."
-                        )
-                    )
-                ],
-            },
+            update={"transfer_draft": draft},
         )
 
     draft["candidates"] = users
@@ -310,7 +311,6 @@ async def validate_recipient(state: AgentState) -> Command:
         goto="confirm_recipient",
         update={"transfer_draft": draft},
     )
-
 
 async def confirm_recipient(state: AgentState) -> Command:
     writer = get_stream_writer()
@@ -341,12 +341,9 @@ async def confirm_recipient(state: AgentState) -> Command:
     )
 
     reply = str(answer).strip().lower()
-
     if is_cancel(reply):
         return cancelled()
-
     selected = None
-
     if len(candidates) == 1 and reply in CONFIRM_WORDS:
         selected = candidates[0]
 
@@ -357,18 +354,7 @@ async def confirm_recipient(state: AgentState) -> Command:
             selected = candidates[index]
 
     if not selected:
-        draft.pop("candidates", None)
-        draft.pop("recipient_query", None)
-
-        return Command(
-            goto="collect_transfer_details",
-            update={
-                "transfer_draft": draft,
-                "messages": [
-                    AIMessage(content="Okay, let's try the recipient name again.")
-                ],
-            },
-        )
+        return route_to_general(str(answer).strip())
 
     draft.pop("candidates", None)
 
@@ -382,7 +368,6 @@ async def confirm_recipient(state: AgentState) -> Command:
         goto="collect_transfer_details",
         update={"transfer_draft": draft},
     )
-
 
 async def check_transfer_wallet(state: AgentState) -> Command:
     writer = get_stream_writer()
@@ -398,19 +383,11 @@ async def check_transfer_wallet(state: AgentState) -> Command:
 
     if amount is None:
         draft.pop("amount", None)
+        draft["prompt"] = "That amount is invalid. Please enter a positive amount."
 
         return Command(
             goto="collect_transfer_details",
-            update={
-                "transfer_draft": draft,
-                "messages": [
-                    AIMessage(
-                        content=(
-                            "That amount is invalid. Please enter a positive amount."
-                        )
-                    )
-                ],
-            },
+            update={"transfer_draft": draft},
         )
 
     if amount > MAX_TRANSFER_AMOUNT:
@@ -423,7 +400,6 @@ async def check_transfer_wallet(state: AgentState) -> Command:
         goto="request_transfer_otp",
         update={"transfer_draft": draft},
     )
-
 
 async def request_transfer_otp(state: AgentState) -> Command:
     writer = get_stream_writer()
@@ -455,7 +431,6 @@ async def request_transfer_otp(state: AgentState) -> Command:
         update={"transfer_draft": draft},
     )
 
-
 async def confirm_transfer(state: AgentState) -> Command:
     writer = get_stream_writer()
     writer(
@@ -466,7 +441,6 @@ async def confirm_transfer(state: AgentState) -> Command:
         }
     )
     draft = dict(state.get("transfer_draft") or {})
-
     answer = interrupt(
         {
             "question": (
@@ -486,10 +460,8 @@ async def confirm_transfer(state: AgentState) -> Command:
             ],
         }
     )
-
     otp = str(answer).strip()
     transfer_url = f"{settings.PAYMENT_BASE_URL}/transfers/{draft['transfer_id']}"
-
     if is_cancel(otp):
         await enqueue_ai_event(
             "transfer.cancel.requested",
@@ -513,19 +485,13 @@ async def confirm_transfer(state: AgentState) -> Command:
                 "messages": [AIMessage(content=message)],
             },
         )
-
     if not re.fullmatch(r"\d{4,8}", otp):
-        return Command(
-            goto="confirm_transfer",
-            update={
-                "transfer_draft": draft,
-                "messages": [
-                    AIMessage(
-                        content=("Please enter only the digits from the OTP email.")
-                    )
-                ],
-            },
+        await enqueue_ai_event(
+            "transfer.cancel.requested",
+            state,
+            {"transfer_id": draft["transfer_id"], "sender_id": str(state["user_id"])},
         )
+        return route_to_general(otp)
 
     await enqueue_ai_event(
         "transfer.confirm.requested",
@@ -554,7 +520,6 @@ async def confirm_transfer(state: AgentState) -> Command:
             ],
         },
     )
-
 
 async def rencie_flow(
     state: AgentState,
