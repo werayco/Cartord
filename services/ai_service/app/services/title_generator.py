@@ -19,13 +19,6 @@ from app.services.llm_observability import ainvoke_with_metrics
 from app.services.socket_registry import conversation_channel
 
 
-title_llm = get_chat_model(
-    "title",
-    temperature=0.2,
-    max_tokens=64,
-)
-
-
 TITLE_PROMPT = (
     "Write a short title (max 6 words) for a chat that begins with the user message below. "
     "Use the same language as the message. No quotes, no trailing punctuation. "
@@ -46,9 +39,12 @@ def _clean(raw: str, fallback: str) -> str:
     return title[:60]
 
 
-async def generate_and_publish_title(conversation_id: str, first_message: str) -> None:
+async def generate_and_publish_title(
+    conversation_id: str, first_message: str, api_key: str | None = None
+) -> None:
 
     try:
+        title_llm = get_chat_model("title", temperature=0.2, max_tokens=64, api_key=api_key)
         result = await ainvoke_with_metrics(
             title_llm,
             [

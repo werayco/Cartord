@@ -15,13 +15,6 @@ from app.services.llm_factory import get_chat_model
 from app.services.llm_observability import ainvoke_with_metrics
 
 
-classifier_llm = get_chat_model(
-    "classifier",
-    temperature=0,
-    max_tokens=256,
-).with_structured_output(IntentClassification)
-
-
 INTENT_SYSTEM_PROMPT = (
     "Classify the customer's latest message into exactly one intent: "
     "'place_order' if they want to buy a new item, 'check_balance' if they're asking "
@@ -62,6 +55,10 @@ async def classify_intent(
     started_at = perf_counter()
     logger.info("Intent classifier started")
 
+    classifier_llm = get_chat_model(
+        "classifier", temperature=0, max_tokens=256,
+        api_key=config.get("configurable", {}).get("user_llm_api_key")
+    ).with_structured_output(IntentClassification)
     result: IntentClassification = await ainvoke_with_metrics(
         classifier_llm, messages, "classifier", config
     )

@@ -114,7 +114,7 @@ export function ThoughtTicker({ active, thoughts, onExited }: ThoughtTickerProps
           className="thought-slide-up-out absolute inset-0 flex items-center gap-2 whitespace-nowrap"
         >
           <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-gray-400" />
-          <span className="truncate text-sm text-gray-500">{line.previous}</span>
+          <span className={`truncate text-sm ${active ? "thought-shimmer" : "text-gray-500"}`}>{line.previous}</span>
         </div>
       )}
       <div
@@ -122,7 +122,7 @@ export function ThoughtTicker({ active, thoughts, onExited }: ThoughtTickerProps
         className={`absolute inset-0 flex items-center gap-2 whitespace-nowrap ${line.revision > 0 ? "thought-slide-up-in" : ""}`}
       >
         <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-gray-400" />
-        <span className="truncate text-sm text-gray-500">{line.current}</span>
+        <span className={`truncate text-sm ${active ? "thought-shimmer" : "text-gray-500"}`}>{line.current}</span>
       </div>
     </div>
   );

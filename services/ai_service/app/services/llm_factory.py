@@ -29,6 +29,7 @@ def get_chat_model(
     temperature: float = 0,
     streaming: bool = False,
     max_tokens: int | None = None,
+    api_key: str | None = None,
 ) -> BaseChatModel:
     provider, model = get_model_name(role)
     if provider == "gemini":
@@ -47,7 +48,7 @@ def get_chat_model(
 
         kwargs = {
             "model": model,
-            "api_key": settings.LLM_API_KEY,
+            "api_key": api_key or settings.LLM_API_KEY,
             "temperature": temperature,
             "streaming": streaming,
             "reasoning_effort": "low",

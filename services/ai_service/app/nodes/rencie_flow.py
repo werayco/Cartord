@@ -15,6 +15,7 @@ from app.core.schemas import TransferSlots
 from app.services.agent_state import AgentState
 from app.services.agent_tools import call_service
 from app.services.outbox import enqueue_ai_event
+from app.services.otp_generator import generate_transfer_otp, verify_transfer_otp
 from app.services.llm_factory import get_chat_model
 from app.services.llm_observability import ainvoke_with_metrics
 
@@ -264,7 +265,6 @@ async def validate_recipient(state: AgentState) -> Command:
     )
     draft = dict(state.get("transfer_draft") or {})
     query = str(draft.get("recipient_query", "")).strip()
-
     attempts = int(draft.get("name_attempts", 0)) + 1
 
     url = (
@@ -304,70 +304,15 @@ async def validate_recipient(state: AgentState) -> Command:
             update={"transfer_draft": draft},
         )
 
-    draft["candidates"] = users
+    selected = users[0]
     draft["name_attempts"] = attempts
-
-    return Command(
-        goto="confirm_recipient",
-        update={"transfer_draft": draft},
-    )
-
-async def confirm_recipient(state: AgentState) -> Command:
-    writer = get_stream_writer()
-    writer(
-        {
-            "type": "thought",
-            "node": "confirm_recipient",
-            "message": "Preparing the recipient details for confirmation...",
-        }
-    )
-    draft = dict(state.get("transfer_draft") or {})
-    candidates = draft.get("candidates") or []
-
-    answer = interrupt(
-        {
-            "question": (
-                "Please confirm the recipient, or choose the matching person by number."
-            ),
-            "cards": [
-                recipient_choices(candidates),
-                {
-                    "kind": "yes_no",
-                    "yes": "Yes",
-                    "no": "No",
-                },
-            ],
-        }
-    )
-
-    reply = str(answer).strip().lower()
-    if is_cancel(reply):
-        return cancelled()
-    selected = None
-    if len(candidates) == 1 and reply in CONFIRM_WORDS:
-        selected = candidates[0]
-
-    elif reply.isdecimal():
-        index = int(reply) - 1
-
-        if 0 <= index < len(candidates):
-            selected = candidates[index]
-
-    if not selected:
-        return route_to_general(str(answer).strip())
-
-    draft.pop("candidates", None)
-
     draft["recipient"] = {
         "id": str(selected["id"]),
         "full_name": selected.get("full_name") or selected.get("name", ""),
         "email_masked": mask_email(selected.get("email", "")),
     }
 
-    return Command(
-        goto="collect_transfer_details",
-        update={"transfer_draft": draft},
-    )
+    return Command(goto="collect_transfer_details", update={"transfer_draft": draft})
 
 async def check_transfer_wallet(state: AgentState) -> Command:
     writer = get_stream_writer()
@@ -413,6 +358,7 @@ async def request_transfer_otp(state: AgentState) -> Command:
     draft = dict(state.get("transfer_draft") or {})
 
     transfer_id = draft.setdefault("transfer_id", str(uuid4()))
+    otp = await generate_transfer_otp(transfer_id)
     await enqueue_ai_event(
         "transfer.initiate.requested",
         state,
@@ -422,7 +368,13 @@ async def request_transfer_otp(state: AgentState) -> Command:
             "sender_id": str(state["user_id"]),
             "recipient_id": draft["recipient"]["id"],
             "amount": draft["amount"],
+            "otp": otp,
         },
+    )
+    await enqueue_ai_event(
+        "transfer.otp.requested",
+        state,
+        {"transfer_id": transfer_id, "user_email": state["user_email"], "otp": otp},
     )
     draft["otp_attempts"] = 0
 
@@ -492,6 +444,15 @@ async def confirm_transfer(state: AgentState) -> Command:
             {"transfer_id": draft["transfer_id"], "sender_id": str(state["user_id"])},
         )
         return route_to_general(otp)
+
+    if not await verify_transfer_otp(draft["transfer_id"], otp):
+        draft["otp_attempts"] = int(draft.get("otp_attempts", 0)) + 1
+        if draft["otp_attempts"] >= MAX_OTP_ATTEMPTS:
+            return cancelled("That OTP was invalid too many times, so I've stopped the transfer.")
+        return Command(
+            goto="confirm_transfer",
+            update={"transfer_draft": draft, "messages": [AIMessage(content="That OTP is invalid or expired. Please try again or type resend.")]},
+        )
 
     await enqueue_ai_event(
         "transfer.confirm.requested",

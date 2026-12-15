@@ -14,17 +14,6 @@ from app.services.agent_tools import CUSTOMER_TOOLS
 from app.services.llm_factory import get_chat_model
 
 
-llm = get_chat_model(
-    "customer",
-    temperature=settings.TEMPERATURE,
-    streaming=True,
-    max_tokens=512,
-)
-
-
-llm_customer = llm.bind_tools(CUSTOMER_TOOLS)
-
-
 CUSTOMER_SYSTEM_PROMPT = (
     "You are Cartord's shopping assistant. Help the customer manage their existing "
     "orders and answer questions using the tools available to you. Never invent order, "
@@ -51,6 +40,10 @@ async def Agent(state: AgentState, config: RunnableConfig) -> AgentState:
     started_at = perf_counter()
     logger.info("Customer agent LLM started message_count=%s", len(messages))
 
+    llm_customer = get_chat_model(
+        "customer", temperature=settings.TEMPERATURE, streaming=True,
+        max_tokens=512, api_key=config.get("configurable", {}).get("user_llm_api_key")
+    ).bind_tools(CUSTOMER_TOOLS)
     response = await llm_customer.ainvoke(messages, config)
 
     logger.info(

@@ -17,9 +17,14 @@ export default function BuyerProfile() {
   const [errors, setErrors] = useState<Errors>({});
   const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});
   const [busy, setBusy] = useState(false);
+  const [groqKey, setGroqKey] = useState("");
+  const [keyConfigured, setKeyConfigured] = useState(false);
 
   useEffect(() => {
-    if (user) setForm({ name: user.name, email: user.email, shipping_address: user.shipping_address ?? "", phone_number: user.phone_number ?? "", profile_picture_url: user.profile_picture_url ?? "" });
+    if (user) {
+      setForm({ name: user.name, email: user.email, shipping_address: user.shipping_address ?? "", phone_number: user.phone_number ?? "", profile_picture_url: user.profile_picture_url ?? "" });
+      authApi.groqApiKeyStatus().then((status) => setKeyConfigured(Boolean(status.configured))).catch(() => undefined);
+    }
   }, [user]);
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -76,6 +81,19 @@ export default function BuyerProfile() {
     }
   };
 
+  const saveGroqKey = async () => {
+    if (!groqKey.trim()) return setMsg({ err: "Enter a Groq API key." });
+    setBusy(true); setMsg({});
+    try { await authApi.saveGroqApiKey(groqKey.trim()); setGroqKey(""); setKeyConfigured(true); setMsg({ ok: "Groq API key saved securely." }); }
+    catch (err) { setMsg({ err: errorMessage(err) }); } finally { setBusy(false); }
+  };
+
+  const removeGroqKey = async () => {
+    setBusy(true); setMsg({});
+    try { await authApi.deleteGroqApiKey(); setKeyConfigured(false); setMsg({ ok: "Groq API key removed." }); }
+    catch (err) { setMsg({ err: errorMessage(err) }); } finally { setBusy(false); }
+  };
+
   return (
     <>
       <PageHeader title="My profile" subtitle="Manage your account information." />
@@ -104,6 +122,11 @@ export default function BuyerProfile() {
           <Button type="submit" loading={busy}>Save changes</Button>
         </form>
         <div className="space-y-6">
+          <div className="card space-y-4 p-6">
+            <div><h2 className="font-bold">AI provider key</h2><p className="mt-1 text-sm text-ink/60">Use your own Groq API key for AI chats. It is encrypted before storage and never shown again.</p></div>
+            <Input label="Groq API key" type="password" value={groqKey} onChange={(e) => setGroqKey(e.target.value)} placeholder={keyConfigured ? "Key saved — enter a new key to replace it" : "gsk_..."} />
+            <div className="flex gap-3"><Button type="button" loading={busy} onClick={saveGroqKey}>Save key</Button>{keyConfigured && <Button type="button" variant="outline" loading={busy} onClick={removeGroqKey}>Remove key</Button>}</div>
+          </div>
           <ChangePasswordCard />
         </div>
       </div>

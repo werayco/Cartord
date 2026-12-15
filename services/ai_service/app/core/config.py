@@ -44,6 +44,8 @@ class Settings(BaseSettings):
 
     AUTH_DELEGATION_SECRET: str
 
+    USER_LLM_KEY_CACHE_SECONDS: int = 900
+
     ORDER_BASE_URL: str = "http://order_service:9004"
 
     SEARCH_BASE_URL: str = "http://search_service:9007"

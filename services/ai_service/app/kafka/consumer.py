@@ -33,6 +33,7 @@ from app.services.socket_registry import conversation_channel
 
 from app.services.title_generator import generate_and_publish_title
 from app.services.llm_factory import get_model_name
+from app.services.user_llm_key import get_user_groq_key
 from app.services.llm_observability import StreamMetrics, extract_usage
 
 
@@ -76,7 +77,7 @@ class KafkaConsumer:
             {
                 "bootstrap.servers": settings.KAFKA_BOOTSTRAP_SERVERS,
                 "group.id": "ai-service",
-                "auto.offset.reset": "earliest",
+                "auto.offset.reset": "latest",
                 "enable.auto.commit": False,
             }
         )
@@ -182,11 +183,11 @@ class KafkaConsumer:
         return self._graph
 
     @staticmethod
-    def _schedule_title_generation(conversation_id: str, content: str) -> None:
+    def _schedule_title_generation(conversation_id: str, content: str, api_key: str | None = None) -> None:
         logger.info(f"Generating title for new conversation {conversation_id}")
 
         task = asyncio.create_task(
-            generate_and_publish_title(conversation_id, content)
+            generate_and_publish_title(conversation_id, content, api_key)
         )
 
         _bg_tasks.add(task)
@@ -220,7 +221,8 @@ class KafkaConsumer:
         graph = await self._get_graph()
         logger.info("Graph ready conversation_id=%s", conversation_id)
 
-        config = {"configurable": {"thread_id": conversation_id}}
+        user_llm_api_key = await get_user_groq_key(user_id) if user_id else None
+        config = {"configurable": {"thread_id": conversation_id, "user_llm_api_key": user_llm_api_key}}
         state = await graph.aget_state(config)
         logger.info("Graph state loaded conversation_id=%s has_next=%s", conversation_id, bool(state.next))
 
@@ -231,6 +233,7 @@ class KafkaConsumer:
             resume_input = {
                 "messages": [HumanMessage(content=content)],
                 "user_id": user_id,
+                "user_email": payload.get("user_email"),
                 "conversation_id": conversation_id,
             }
 
@@ -323,7 +326,7 @@ class KafkaConsumer:
                         await redis_client.publish(channel, json.dumps(payload))
                         stream_metrics.finish(output_tokens or output_chunks)
                         if is_new_conversation:
-                            self._schedule_title_generation(conversation_id, content)
+                            self._schedule_title_generation(conversation_id, content, user_llm_api_key)
                         return
 
                     for node_name, node_update in data.items():
@@ -384,7 +387,7 @@ class KafkaConsumer:
         )
 
         if is_new_conversation:
-            self._schedule_title_generation(conversation_id, content)
+            self._schedule_title_generation(conversation_id, content, user_llm_api_key)
 
     async def handle_transfer_result(self, event_type: str, payload: dict) -> None:
 

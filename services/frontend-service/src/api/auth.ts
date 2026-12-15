@@ -51,6 +51,14 @@ export const authApi = {
   updateBuyer: (patch: Partial<Pick<SessionUser, "name" | "email" | "username" | "shipping_address" | "phone_number" | "profile_picture_url">>) =>
     request("auth", `${base}/buyer/update`, { method: "PATCH", body: patch }),
 
+  saveGroqApiKey: (api_key: string) =>
+    request("auth", `${base}/buyer/profile/llm-api-key`, { method: "PUT", body: { provider: "groq", api_key } }),
+
+  groqApiKeyStatus: () => request("auth", `${base}/buyer/profile/llm-api-key`),
+
+  deleteGroqApiKey: () =>
+    request("auth", `${base}/buyer/profile/llm-api-key`, { method: "DELETE" }),
+
   changePassword: (role: Role, old_password: string, new_password: string) =>
     request("auth", `${base}/${seg(role)}/change-password`, {
       method: "POST",
