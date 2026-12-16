@@ -1,10 +1,13 @@
-import { Link, Navigate, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { useEffect } from "react";
 import { AuthLayout } from "./components/layout/AuthLayout";
 import { DashboardLayout, type NavItem } from "./components/layout/DashboardLayout";
 import { PublicLayout } from "./components/layout/PublicLayout";
 import { useAuth } from "./context/AuthContext";
 import { RequireAuth } from "./routes/RequireAuth";
 import { homeFor } from "./lib/routes";
+import { extractTokens, tokenStore } from "./api/tokenStore";
+import { resolveRole } from "./lib/jwt";
 
 import Landing from "./pages/Landing";
 import SignIn from "./pages/auth/SignIn";
@@ -76,6 +79,23 @@ function NotFound() {
   );
 }
 
+function GoogleOAuthCallback() {
+  useEffect(() => {
+    const tokens = extractTokens(Object.fromEntries(new URLSearchParams(window.location.hash.slice(1))));
+    if (!tokens.access) {
+      window.location.replace("/signin");
+      return;
+    }
+
+    const role = resolveRole(tokens.access, "buyer");
+    tokenStore.set({ access: tokens.access, refresh: tokens.refresh, role }, true);
+    // Reload so AuthProvider initializes its in-memory state from tokenStore.
+    window.location.replace(role === "buyer" ? "/shop" : homeFor(role));
+  }, []);
+
+  return <div className="p-8 text-center">Signing you in…</div>;
+}
+
 export default function App() {
   return (
     <Routes>
@@ -89,6 +109,7 @@ export default function App() {
       </Route>
 
       <Route element={<AuthLayout />}>
+        <Route path="auth/google/callback" element={<GoogleOAuthCallback />} />
         <Route path="signin" element={<SignIn />} />
         <Route path="signup" element={<SignUp />} />
         <Route path="forgot-password" element={<ForgotPassword />} />

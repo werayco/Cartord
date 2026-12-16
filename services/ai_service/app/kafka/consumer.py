@@ -225,7 +225,6 @@ class KafkaConsumer:
         config = {"configurable": {"thread_id": conversation_id, "user_llm_api_key": user_llm_api_key}}
         state = await graph.aget_state(config)
         logger.info("Graph state loaded conversation_id=%s has_next=%s", conversation_id, bool(state.next))
-
         if state.next:
             resume_input = Command(resume=content)
 

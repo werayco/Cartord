@@ -638,7 +638,7 @@ export default function ChatPage() {
           </form>
           {(!active || active.messages.length === 0) && (
             <div className="mx-auto mt-4 flex max-w-3xl flex-wrap justify-center gap-2">
-              {["Show me products under ₦50,000", "How do I return an item?", "Recommend a gift for a photographer"].map((s) => (
+              {["Show me products under ₦50,000", "How do I return an item?", "I want to make a transfer"].map((s) => (
                 <button key={s} onClick={() => setDraft(s)} className="rounded-full border border-ink/10 bg-surface px-3 py-1.5 text-sm hover:border-ink/40">{s}</button>
               ))}
             </div>

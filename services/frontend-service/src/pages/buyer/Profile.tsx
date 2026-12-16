@@ -102,7 +102,7 @@ export default function BuyerProfile() {
           <div className="flex items-center gap-4">
             <div className="relative">
               {form.profile_picture_url ? <img src={form.profile_picture_url} alt="Profile" className="h-16 w-16 rounded-full object-cover" /> : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-xl font-bold text-white">{initials(user?.name || "?")}</span>}
-              <label className="absolute -bottom-1 -right-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-surface bg-white text-ink shadow-md transition hover:scale-105 hover:bg-brand-50 dark:border-surface dark:bg-white dark:text-ink" title="Upload profile picture">
+              <label className="absolute -bottom-1 -right-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-surface bg-white text-slate-900 shadow-md transition hover:scale-105 hover:bg-brand-50 dark:border-surface dark:bg-white dark:text-slate-900" title="Upload profile picture">
                 <Icon name="edit" size={13} />
                 <input type="file" accept="image/*" className="sr-only" onChange={uploadProfilePicture} />
               </label>

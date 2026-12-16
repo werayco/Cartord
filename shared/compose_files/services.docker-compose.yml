@@ -39,6 +39,12 @@ services:
     environment:
       OTEL_SERVICE_NAME: auth_service
       SENTRY_DSN: ${GLITCHTIP_AUTH_DSN}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_PRESIGN_ENDPOINT: ${MINIO_PRESIGN_ENDPOINT:-http://localhost:9100}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://localhost:9100}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-${MINIO_ROOT_USER:-cartord}}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-${MINIO_ROOT_PASSWORD:-cartord-local-password}}
+      MINIO_BUCKET: ${MINIO_BUCKET:-product-images}
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "9001", "--reload"]
     restart: unless-stopped
     healthcheck:

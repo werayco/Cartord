@@ -43,6 +43,16 @@ class ProfilePictureStorage:
             )
         return self._client
 
+    def _presigning_client(self):
+        return boto3.client(
+            "s3",
+            endpoint_url=settings.MINIO_PRESIGN_ENDPOINT or settings.MINIO_ENDPOINT,
+            aws_access_key_id=settings.MINIO_ACCESS_KEY,
+            aws_secret_access_key=settings.MINIO_SECRET_KEY,
+            region_name="us-east-1",
+            config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+        )
+
     def public_url(self, object_key: str) -> str:
         if settings.PROFILE_PICTURE_S3_BUCKET:
             return (
@@ -54,7 +64,7 @@ class ProfilePictureStorage:
     async def create_upload_url(self, object_key: str, content_type: str, file_size: int) -> str:
         try:
             return await asyncio.to_thread(
-                self._storage_client().generate_presigned_url,
+                self._presigning_client().generate_presigned_url,
                 "put_object",
                 Params={
                     "Bucket": self.bucket,

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import RedirectResponse
+from urllib.parse import urlencode
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.controllers.google_oauth_controller import (
@@ -33,4 +34,13 @@ async def google_callback(
         raise HTTPException(status_code=400, detail="Invalid or expired OAuth state")
     profile = await exchange_code(code)
     result = await login_or_create(profile, role, db)
-    return result
+    # Keep tokens in the URL fragment so the browser sends neither token to the
+    # frontend server in the HTTP request nor exposes them in the referrer.
+    frontend_url = settings.FRONTEND_BASE_URL.rstrip("/") + "/auth/google/callback"
+    fragment = urlencode(
+        {
+            "access_token": result["access_token"],
+            "refresh_token": result["refresh_token"],
+        }
+    )
+    return RedirectResponse(f"{frontend_url}#{fragment}")
