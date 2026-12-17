@@ -3,12 +3,13 @@ services:
     build:
       context: ../../services/ai_service
       dockerfile: Dockerfile
+      secrets:
+        - hf_token
     container_name: ai_service
     ports:
       - "9000:9000"
     volumes:
       - "../../services/ai_service:/app/"
-      - hf_cache:/home/appuser/.cache/huggingface
     env_file:
       - ./.env
     environment:
@@ -212,6 +213,9 @@ networks:
   mynet:
     external: true
 
+secrets:
+  hf_token:
+    file: ./.env
+
 volumes:
-  hf_cache:
   frontend_node_modules:

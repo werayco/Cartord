@@ -3,7 +3,7 @@ import { RouteContent } from "../../components/layout/RouteContent";
 import { SidebarDrawer } from "../../components/layout/SidebarDrawer";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
-import { ChatSocket, type ChatCard, type ChatStatus, type IncomingChat } from "../../api/ai";
+import { ChatSocket, submitAIMessageFeedback, type ChatCard, type ChatStatus, type IncomingChat } from "../../api/ai";
 import { tokenStore } from "../../api/tokenStore";
 import type { Product } from "../../api/types";
 import { useAuth } from "../../context/AuthContext";
@@ -27,6 +27,8 @@ interface Message {
   thoughts?: string[];
   isThinking?: boolean;
   thoughtTickerVisible?: boolean;
+  serverMessageId?: string;
+  feedback?: "good" | "bad";
 }
 interface Conversation {
   id: string;
@@ -282,7 +284,17 @@ export default function ChatPage() {
       window.clearTimeout(timer.current);
       setWaiting(false);
       if (m.type === "done") {
-        if (id && pending?.messageId) finishAssistantMessage(id, pending.messageId);
+        if (id && pending?.messageId) {
+          finishAssistantMessage(id, pending.messageId);
+          if (m.assistantMessageId) {
+            setChats((all) => all.map((chat) => chat.id !== id ? chat : {
+              ...chat,
+              messages: chat.messages.map((message) => message.id === `assistant-${pending.messageId}`
+                ? { ...message, serverMessageId: m.assistantMessageId }
+                : message),
+            }));
+          }
+        }
         pendingRef.current = null;
         return;
       }
@@ -435,6 +447,20 @@ export default function ChatPage() {
     }
   };
 
+  const rateReply = async (message: Message, feedback: "good" | "bad") => {
+    const conversationId = active?.serverId;
+    if (!conversationId || !message.serverMessageId) return;
+    try {
+      await submitAIMessageFeedback(conversationId, message.serverMessageId, feedback);
+      setChats((all) => all.map((chat) => chat.id !== activeId ? chat : {
+        ...chat,
+        messages: chat.messages.map((item) => item.id === message.id ? { ...item, feedback } : item),
+      }));
+    } catch {
+      // Keep the controls usable if the request fails; the server remains the source of truth.
+    }
+  };
+
   const list = (
     <div className="chat-sidebar-panel flex h-full min-h-0 flex-col rounded-2xl bg-surface p-3">
       <div className="flex items-center justify-between gap-2 px-1 py-2">
@@ -544,6 +570,16 @@ export default function ChatPage() {
                           <button type="button" onClick={() => void copyReply(m)} title="Copy reply" aria-label="Copy reply" className="rounded-md bg-surface/75 p-1.5 text-ink/70 hover:bg-surface hover:text-ink">
                             <Icon name="clipboard" size={14} />
                           </button>
+                          {m.serverMessageId && active?.serverId && (
+                            <>
+                              <button type="button" onClick={() => void rateReply(m, "good")} title="Good response" aria-label="Good response" className={`rounded-md p-1.5 hover:bg-surface ${m.feedback === "good" ? "bg-green-100 text-green-700" : "bg-surface/75 text-ink/70"}`}>
+                                <Icon name="thumbUp" size={14} />
+                              </button>
+                              <button type="button" onClick={() => void rateReply(m, "bad")} title="Bad response" aria-label="Bad response" className={`rounded-md p-1.5 hover:bg-surface ${m.feedback === "bad" ? "bg-red-100 text-red-700" : "bg-surface/75 text-ink/70"}`}>
+                                <Icon name="thumbDown" size={14} />
+                              </button>
+                            </>
+                          )}
                           {copyStatus?.id === m.id && <span role="status" className="text-xs text-ink/65">{copyStatus.label}</span>}
                         </div>
                       )}

@@ -1,4 +1,5 @@
 import { config } from "../config/env";
+import { request } from "./http";
 import { normalizeProduct, type Product } from "./types";
 
 export type ChatStatus = "connecting" | "open" | "closed";
@@ -34,6 +35,7 @@ export interface IncomingChat {
   cards?: ChatCard[];
   conversationId?: string;
   messageId?: string;
+  assistantMessageId?: string;
   title?: string;
 }
 
@@ -162,8 +164,16 @@ export function decodeIncoming(data: string): IncomingChat {
     cards,
     conversationId: typeof o.conversation_id === "string" ? o.conversation_id : undefined,
     messageId: typeof o.message_id === "string" ? o.message_id : undefined,
+    assistantMessageId: typeof o.assistant_message_id === "string" ? o.assistant_message_id : undefined,
     title: typeof o.title === "string" ? o.title : undefined,
   };
+}
+
+export function submitAIMessageFeedback(conversationId: string, messageId: string, feedback: "good" | "bad") {
+  return request<{ id: string; feedback: "good" | "bad" }>("ai", `/api/v1/conversations/${conversationId}/messages/${messageId}/feedback`, {
+    method: "POST",
+    body: { feedback },
+  });
 }
 
 export function encodeOutgoing(text: string, messageId: string, conversationId?: string): string {
