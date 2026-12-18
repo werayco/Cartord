@@ -17,21 +17,44 @@ export default function BuyerProfile() {
   const [errors, setErrors] = useState<Errors>({});
   const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});
   const [busy, setBusy] = useState(false);
+  const [groqKey, setGroqKey] = useState("");
+  const [keyConfigured, setKeyConfigured] = useState(false);
 
   useEffect(() => {
-    if (user) setForm({ name: user.name, email: user.email, shipping_address: user.shipping_address ?? "", phone_number: user.phone_number ?? "", profile_picture_url: user.profile_picture_url ?? "" });
+    if (user) {
+      setForm({ name: user.name, email: user.email, shipping_address: user.shipping_address ?? "", phone_number: user.phone_number ?? "", profile_picture_url: user.profile_picture_url ?? "" });
+      authApi.groqApiKeyStatus().then((status) => setKeyConfigured(Boolean(status.configured))).catch(() => undefined);
+    }
   }, [user]);
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const uploadProfilePicture = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const uploadProfilePicture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) return setMsg({ err: "Please select an image file." });
     if (file.size > 5 * 1024 * 1024) return setMsg({ err: "Profile pictures must be 5 MB or smaller." });
-    const reader = new FileReader();
-    reader.onload = () => setForm((current) => ({ ...current, profile_picture_url: String(reader.result) }));
-    reader.readAsDataURL(file);
+    setBusy(true);
+    setMsg({});
+    try {
+      const intent = await authApi.createBuyerProfilePictureUpload(file.type, file.size);
+      const uploaded = await fetch(intent.upload_url, {
+        method: "PUT",
+        headers: { "Content-Type": file.type, "Content-Length": String(file.size) },
+        body: file,
+      });
+      if (!uploaded.ok) throw new Error("Image upload failed.");
+      const user = await authApi.completeBuyerProfilePictureUpload(
+        intent.object_key, file.type, file.size
+      );
+      setForm((current) => ({ ...current, profile_picture_url: user.profile_picture_url ?? "" }));
+      await reloadUser();
+      setMsg({ ok: "Profile picture updated." });
+    } catch (err) {
+      setMsg({ err: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const submit = async (e: FormEvent) => {
@@ -44,7 +67,6 @@ export default function BuyerProfile() {
     if (form.email !== user.email) patch.email = form.email.trim();
     if (form.shipping_address !== (user.shipping_address ?? "")) patch.shipping_address = form.shipping_address.trim();
     if (form.phone_number !== (user.phone_number ?? "")) patch.phone_number = form.phone_number.trim();
-    if (form.profile_picture_url !== (user.profile_picture_url ?? "")) patch.profile_picture_url = form.profile_picture_url.trim();
     if (Object.keys(patch).length === 0) return setMsg({ ok: "Nothing to update." });
     setBusy(true);
     setMsg({});
@@ -59,6 +81,19 @@ export default function BuyerProfile() {
     }
   };
 
+  const saveGroqKey = async () => {
+    if (!groqKey.trim()) return setMsg({ err: "Enter a Groq API key." });
+    setBusy(true); setMsg({});
+    try { await authApi.saveGroqApiKey(groqKey.trim()); setGroqKey(""); setKeyConfigured(true); setMsg({ ok: "Groq API key saved securely." }); }
+    catch (err) { setMsg({ err: errorMessage(err) }); } finally { setBusy(false); }
+  };
+
+  const removeGroqKey = async () => {
+    setBusy(true); setMsg({});
+    try { await authApi.deleteGroqApiKey(); setKeyConfigured(false); setMsg({ ok: "Groq API key removed." }); }
+    catch (err) { setMsg({ err: errorMessage(err) }); } finally { setBusy(false); }
+  };
+
   return (
     <>
       <PageHeader title="My profile" subtitle="Manage your account information." />
@@ -67,7 +102,7 @@ export default function BuyerProfile() {
           <div className="flex items-center gap-4">
             <div className="relative">
               {form.profile_picture_url ? <img src={form.profile_picture_url} alt="Profile" className="h-16 w-16 rounded-full object-cover" /> : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-xl font-bold text-white">{initials(user?.name || "?")}</span>}
-              <label className="absolute -bottom-1 -right-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-surface bg-white text-ink shadow-md transition hover:scale-105 hover:bg-brand-50 dark:border-surface dark:bg-white dark:text-ink" title="Upload profile picture">
+              <label className="absolute -bottom-1 -right-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-surface bg-white text-slate-900 shadow-md transition hover:scale-105 hover:bg-brand-50 dark:border-surface dark:bg-white dark:text-slate-900" title="Upload profile picture">
                 <Icon name="edit" size={13} />
                 <input type="file" accept="image/*" className="sr-only" onChange={uploadProfilePicture} />
               </label>
@@ -87,6 +122,11 @@ export default function BuyerProfile() {
           <Button type="submit" loading={busy}>Save changes</Button>
         </form>
         <div className="space-y-6">
+          <div className="card space-y-4 p-6">
+            <div><h2 className="font-bold">AI provider key</h2><p className="mt-1 text-sm text-ink/60">Use your own Groq API key for AI chats. It is encrypted before storage and never shown again.</p></div>
+            <Input label="Groq API key" type="password" value={groqKey} onChange={(e) => setGroqKey(e.target.value)} placeholder={keyConfigured ? "Key saved — enter a new key to replace it" : "gsk_..."} />
+            <div className="flex gap-3"><Button type="button" loading={busy} onClick={saveGroqKey}>Save key</Button>{keyConfigured && <Button type="button" variant="outline" loading={busy} onClick={removeGroqKey}>Remove key</Button>}</div>
+          </div>
           <ChangePasswordCard />
         </div>
       </div>

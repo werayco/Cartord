@@ -60,7 +60,6 @@ class IntentClassification(BaseModel):
         ),
     )
 
-
 class OrderSlots(BaseModel):
     product_query: str | None = Field(
         default=None, description="Product name or SKU, if mentioned."
@@ -101,3 +100,7 @@ class ConversationRename(BaseModel):
             raise ValueError("title cannot be blank")
 
         return v
+
+
+class AIMessageFeedbackCreate(BaseModel):
+    feedback: Literal["good", "bad"]

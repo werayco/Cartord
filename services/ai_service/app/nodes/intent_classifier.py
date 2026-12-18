@@ -6,32 +6,24 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from langchain_core.runnables import RunnableConfig
 
-from langchain_groq import ChatGroq
-
 from langgraph.types import Command
 
-
-from app.core.config import settings
 from app.core.logging import logger
-
 from app.core.schemas import IntentClassification
-
 from app.services.agent_state import AgentState
+from app.services.llm_factory import get_chat_model
 from app.services.llm_observability import ainvoke_with_metrics
-
-
-classifier_llm = ChatGroq(
-    model="openai/gpt-oss-safeguard-20b",
-    api_key=settings.LLM_API_KEY,
-    temperature=0,
-    max_tokens=256,
-).with_structured_output(IntentClassification)
 
 
 INTENT_SYSTEM_PROMPT = (
     "Classify the customer's latest message into exactly one intent: "
     "'place_order' if they want to buy a new item, 'check_balance' if they're asking "
-    "about their wallet balance, 'transfer_money' if they want to send money to another user, otherwise 'general'. Only fill in product_query, quantity, recipient_name, or amount if explicitly stated."
+    "about their wallet balance, 'transfer_money' if they want to send money to another user, otherwise 'general'. "
+    "Extract recipient_name and amount from the latest message when explicitly stated. "
+    "For example, if the latest message is 'I want to send it to [NAME]', return "
+    "intent='transfer_money', recipient_name='[NAME]', and amount=null. "
+    "Do not infer an amount from earlier messages when the latest message does not state one. "
+    "Only fill in product_query, quantity, recipient_name, or amount when explicitly stated."
 )
 
 
@@ -40,6 +32,15 @@ async def classify_intent(
 ) -> Command[
     Literal["collect_order_details", "wallet_balance", "rencie_flow", "general_agent"]
 ]:
+    # A one-word reply to a transfer prompt (for example, "olamide") has no
+    # standalone intent. Keep it inside the pending transfer flow until both
+    # recipient and amount have been collected.
+    transfer_draft = state.get("transfer_draft") or {}
+    if state.get("intent") == "transfer_money" and transfer_draft and not (
+        transfer_draft.get("recipient") and transfer_draft.get("amount")
+    ):
+        return Command(goto="rencie_flow")
+
     latest_user_message = next(
         message
         for message in reversed(state["messages"])
@@ -54,13 +55,19 @@ async def classify_intent(
     started_at = perf_counter()
     logger.info("Intent classifier started")
 
+    classifier_llm = get_chat_model(
+        "classifier", temperature=0, max_tokens=256,
+        api_key=config.get("configurable", {}).get("user_llm_api_key")
+    ).with_structured_output(IntentClassification)
     result: IntentClassification = await ainvoke_with_metrics(
         classifier_llm, messages, "classifier", config
     )
 
     logger.info(
-        "Intent classifier finished intent=%s duration_ms=%.0f",
+        "Intent classifier finished intent=%s recipient=%s amount=%s duration_ms=%.0f",
         result.intent,
+        result.recipient_name,
+        result.amount,
         (perf_counter() - started_at) * 1000,
     )
 
@@ -87,7 +94,7 @@ async def classify_intent(
         if result.recipient_name:
             draft["recipient_query"] = result.recipient_name
 
-        if result.amount:
+        if result.amount is not None:
             draft["amount"] = result.amount
 
         return Command(

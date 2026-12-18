@@ -3,11 +3,12 @@ import { RouteContent } from "../../components/layout/RouteContent";
 import { SidebarDrawer } from "../../components/layout/SidebarDrawer";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
-import { ChatSocket, type ChatCard, type ChatStatus, type IncomingChat } from "../../api/ai";
+import { ChatSocket, submitAIMessageFeedback, type ChatCard, type ChatStatus, type IncomingChat } from "../../api/ai";
 import { tokenStore } from "../../api/tokenStore";
 import type { Product } from "../../api/types";
 import { useAuth } from "../../context/AuthContext";
 import { usePersisted } from "../../hooks/usePersisted";
+import { useSpeechToText } from "../../hooks/useSpeechToText";
 import { ProductCard } from "../../components/ProductCard";
 import { Logo } from "../../components/Logo";
 import { Icon } from "../../components/ui/Icon";
@@ -26,6 +27,8 @@ interface Message {
   thoughts?: string[];
   isThinking?: boolean;
   thoughtTickerVisible?: boolean;
+  serverMessageId?: string;
+  feedback?: "good" | "bad";
 }
 interface Conversation {
   id: string;
@@ -87,8 +90,23 @@ export default function ChatPage() {
   const activeRef = useRef<string | null>(null);
   const pendingRef = useRef<PendingMessage | null>(null);
   const stoppedMessageIds = useRef<Set<string>>(new Set());
+  const speechBaseDraftRef = useRef("");
   const timer = useRef<number | undefined>(undefined);
   const bottom = useRef<HTMLDivElement>(null);
+
+  const speech = useSpeechToText({
+    onTranscript: useCallback((transcript: string) => {
+      const base = speechBaseDraftRef.current;
+      setDraft(base ? `${base} ${transcript}` : transcript);
+    }, []),
+  });
+
+  const toggleMic = () => {
+    if (!speech.listening) {
+      speechBaseDraftRef.current = draft.trim();
+    }
+    speech.toggle();
+  };
 
   const active = useMemo(() => chats.find((c) => c.id === activeId) ?? null, [chats, activeId]);
   const lastMessageId = active?.messages[active.messages.length - 1]?.id;
@@ -266,7 +284,17 @@ export default function ChatPage() {
       window.clearTimeout(timer.current);
       setWaiting(false);
       if (m.type === "done") {
-        if (id && pending?.messageId) finishAssistantMessage(id, pending.messageId);
+        if (id && pending?.messageId) {
+          finishAssistantMessage(id, pending.messageId);
+          if (m.assistantMessageId) {
+            setChats((all) => all.map((chat) => chat.id !== id ? chat : {
+              ...chat,
+              messages: chat.messages.map((message) => message.id === `assistant-${pending.messageId}`
+                ? { ...message, serverMessageId: m.assistantMessageId }
+                : message),
+            }));
+          }
+        }
         pendingRef.current = null;
         return;
       }
@@ -385,9 +413,12 @@ export default function ChatPage() {
 
   const send = (e?: FormEvent) => {
     e?.preventDefault();
+    if (speech.listening) speech.stop();
+    speech.clearError();
     const text = draft.trim();
     if (!text || waiting) return;
     setDraft("");
+    speechBaseDraftRef.current = "";
     deliver(text);
   };
 
@@ -413,6 +444,20 @@ export default function ChatPage() {
       setCopyStatus({ id: message.id, label: "Copied" });
     } catch {
       setCopyStatus({ id: message.id, label: "Could not copy" });
+    }
+  };
+
+  const rateReply = async (message: Message, feedback: "good" | "bad") => {
+    const conversationId = active?.serverId;
+    if (!conversationId || !message.serverMessageId) return;
+    try {
+      await submitAIMessageFeedback(conversationId, message.serverMessageId, feedback);
+      setChats((all) => all.map((chat) => chat.id !== activeId ? chat : {
+        ...chat,
+        messages: chat.messages.map((item) => item.id === message.id ? { ...item, feedback } : item),
+      }));
+    } catch {
+      // Keep the controls usable if the request fails; the server remains the source of truth.
     }
   };
 
@@ -525,6 +570,16 @@ export default function ChatPage() {
                           <button type="button" onClick={() => void copyReply(m)} title="Copy reply" aria-label="Copy reply" className="rounded-md bg-surface/75 p-1.5 text-ink/70 hover:bg-surface hover:text-ink">
                             <Icon name="clipboard" size={14} />
                           </button>
+                          {m.serverMessageId && active?.serverId && (
+                            <>
+                              <button type="button" onClick={() => void rateReply(m, "good")} title="Good response" aria-label="Good response" className={`rounded-md p-1.5 hover:bg-surface ${m.feedback === "good" ? "bg-green-100 text-green-700" : "bg-surface/75 text-ink/70"}`}>
+                                <Icon name="thumbUp" size={14} />
+                              </button>
+                              <button type="button" onClick={() => void rateReply(m, "bad")} title="Bad response" aria-label="Bad response" className={`rounded-md p-1.5 hover:bg-surface ${m.feedback === "bad" ? "bg-red-100 text-red-700" : "bg-surface/75 text-ink/70"}`}>
+                                <Icon name="thumbDown" size={14} />
+                              </button>
+                            </>
+                          )}
                           {copyStatus?.id === m.id && <span role="status" className="text-xs text-ink/65">{copyStatus.label}</span>}
                         </div>
                       )}
@@ -564,28 +619,62 @@ export default function ChatPage() {
               onKeyDown={onKey}
               rows={2}
               aria-label="Message"
-              placeholder="How can I help you?"
+              placeholder={speech.listening ? "Listening…" : "How can I help you?"}
               className="block w-full resize-y rounded-lg bg-transparent px-1.5 py-1 text-sm placeholder:text-ink/55"
               style={{ maxHeight: "8rem" }}
             />
+            {speech.error && (
+              <p role="alert" className="px-1.5 pb-1 text-xs text-red-500">
+                {speech.error}
+              </p>
+            )}
             <div className="mt-1 flex items-center justify-between gap-3">
               <span className="flex items-center gap-1.5 pl-1.5 text-xs font-medium text-ink/70">
                 <Icon name="star" size={14} /> AI Assistant
+                {speech.listening && (
+                  <span className="ml-1 inline-flex items-center gap-1 text-red-500">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
+                    Listening…
+                  </span>
+                )}
               </span>
-              {waiting ? (
-                <button type="button" onClick={stopResponse} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-500 text-slate-950 shadow-sm hover:bg-amber-400" aria-label="Stop response" title="Stop response">
-                  <span className="h-3.5 w-3.5 rounded-sm bg-current" />
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={toggleMic}
+                  disabled={!speech.supported || waiting}
+                  aria-pressed={speech.listening}
+                  aria-label={speech.listening ? "Stop voice input" : "Start voice input"}
+                  title={
+                    !speech.supported
+                      ? "Speech recognition is not supported in this browser"
+                      : speech.listening
+                        ? "Stop voice input"
+                        : "Start voice input"
+                  }
+                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                    speech.listening
+                      ? "bg-red-500/15 text-red-500 ring-1 ring-red-500/40"
+                      : "text-ink/70 hover:bg-ink/5 hover:text-ink"
+                  }`}
+                >
+                  <Icon name="mic" size={17} />
                 </button>
-              ) : (
-                <button type="submit" disabled={!draft.trim() || status !== "open"} className="grid h-8 w-8 shrink-0 place-items-center action-primary rounded-lg bg-brand-600 text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send message">
-                  <Icon name="arrow" size={17} className="-rotate-90" />
-                </button>
-              )}
+                {waiting ? (
+                  <button type="button" onClick={stopResponse} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-500 text-slate-950 shadow-sm hover:bg-amber-400" aria-label="Stop response" title="Stop response">
+                    <span className="h-3.5 w-3.5 rounded-sm bg-current" />
+                  </button>
+                ) : (
+                  <button type="submit" disabled={!draft.trim() || status !== "open"} className="grid h-8 w-8 shrink-0 place-items-center action-primary rounded-lg bg-brand-600 text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send message">
+                    <Icon name="arrow" size={17} className="-rotate-90" />
+                  </button>
+                )}
+              </div>
             </div>
           </form>
           {(!active || active.messages.length === 0) && (
             <div className="mx-auto mt-4 flex max-w-3xl flex-wrap justify-center gap-2">
-              {["Show me products under ₦50,000", "How do I return an item?", "Recommend a gift for a photographer"].map((s) => (
+              {["Show me products under ₦50,000", "How do I return an item?", "I want to make a transfer"].map((s) => (
                 <button key={s} onClick={() => setDraft(s)} className="rounded-full border border-ink/10 bg-surface px-3 py-1.5 text-sm hover:border-ink/40">{s}</button>
               ))}
             </div>

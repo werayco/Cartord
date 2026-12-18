@@ -48,3 +48,5 @@ google-genai
 
 pypdf
 python-docx
+
+huggingface_hub

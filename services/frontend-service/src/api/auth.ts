@@ -16,6 +16,18 @@ export interface RegisterBuyer {
 export type RegisterSeller = Omit<RegisterBuyer, "shipping_address">;
 
 export const authApi = {
+  async createBuyerProfilePictureUpload(content_type: string, file_size: number) {
+    return request("auth", `${base}/buyer/profile-picture/upload-url`, {
+      method: "POST",
+      body: { content_type, file_size },
+    });
+  },
+  async completeBuyerProfilePictureUpload(object_key: string, content_type: string, file_size: number) {
+    return request("auth", `${base}/buyer/profile-picture/complete`, {
+      method: "POST",
+      body: { object_key, content_type, file_size },
+    });
+  },
   async login(role: Role, username: string, password: string) {
     const data = await request("auth", `${base}/${seg(role)}/login`, {
       method: "POST",
@@ -38,6 +50,14 @@ export const authApi = {
 
   updateBuyer: (patch: Partial<Pick<SessionUser, "name" | "email" | "username" | "shipping_address" | "phone_number" | "profile_picture_url">>) =>
     request("auth", `${base}/buyer/update`, { method: "PATCH", body: patch }),
+
+  saveGroqApiKey: (api_key: string) =>
+    request("auth", `${base}/buyer/profile/llm-api-key`, { method: "PUT", body: { provider: "groq", api_key } }),
+
+  groqApiKeyStatus: () => request("auth", `${base}/buyer/profile/llm-api-key`),
+
+  deleteGroqApiKey: () =>
+    request("auth", `${base}/buyer/profile/llm-api-key`, { method: "DELETE" }),
 
   changePassword: (role: Role, old_password: string, new_password: string) =>
     request("auth", `${base}/${seg(role)}/change-password`, {

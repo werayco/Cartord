@@ -33,7 +33,7 @@ class KafkaConsumer:
             {
                 "bootstrap.servers": settings.KAFKA_BOOTSTRAP_SERVERS,
                 "group.id": "notification-service",
-                "auto.offset.reset": "earliest",
+                "auto.offset.reset": "latest",
                 "enable.auto.commit": False,
             }
         )
@@ -374,7 +374,7 @@ class KafkaConsumer:
 
     async def _send_transfer_otp_email(self, event_data: dict):
 
-        email = event_data.get("email")
+        email = event_data.get("user_email") or event_data.get("email")
 
         otp = event_data.get("otp")
 

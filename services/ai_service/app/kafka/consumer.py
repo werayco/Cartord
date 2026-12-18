@@ -3,6 +3,7 @@ import asyncio
 import json
 
 import re
+import time
 
 from confluent_kafka import Consumer, Producer
 
@@ -31,10 +32,13 @@ from app.nodes.entry_point import node_registry
 from app.services.socket_registry import conversation_channel
 
 from app.services.title_generator import generate_and_publish_title
+from app.services.llm_factory import get_model_name
+from app.services.user_llm_key import get_user_groq_key
 from app.services.llm_observability import StreamMetrics, extract_usage
 
 
 IDEMPOTENCY_TTL_SECONDS = 60 * 60
+CANCEL_CHECK_INTERVAL_SECONDS = 0.35
 
 _TOKEN_RE = re.compile(r'"access_token"\s*:\s*"[^"]*"')
 
@@ -67,30 +71,23 @@ def _redact(value_bytes) -> str | None:
 
 class KafkaConsumer:
     def __init__(self):
-
         inst = ConfluentKafkaInstrumentor()
-
         tracer_provider = get_tracer_provider()
-
         consumer = Consumer(
             {
                 "bootstrap.servers": settings.KAFKA_BOOTSTRAP_SERVERS,
                 "group.id": "ai-service",
-                "auto.offset.reset": "earliest",
+                "auto.offset.reset": "latest",
                 "enable.auto.commit": False,
             }
         )
-
         self.consumer = inst.instrument_consumer(
             consumer, tracer_provider=tracer_provider
         )
 
         dlq_producer = Producer({"bootstrap.servers": settings.KAFKA_BOOTSTRAP_SERVERS})
-
         self.dlq_producer = inst.instrument_producer(dlq_producer, tracer_provider)
-
         self._running = False
-
         self._graph = None
 
     @staticmethod
@@ -100,26 +97,21 @@ class KafkaConsumer:
 
     @staticmethod
     def _event_type(msg):
-
         headers = msg.headers()
-
         if not headers:
             return None
 
         for k, v in headers:
             if k == "eventType":
                 return v.decode() if isinstance(v, bytes) else v
-
         return None
 
     async def consume(self):
-
         self.consumer.subscribe(
             ["chat", "payment"],
             on_assign=self._on_assign,
         )
         logger.info("Kafka consumer subscribed to topics: chat, payment")
-
         self._running = True
 
         loop = asyncio.get_event_loop()
@@ -127,15 +119,11 @@ class KafkaConsumer:
         try:
             while self._running:
                 # logger.debug("Polling Kafka for messages...")
-
                 msg = await loop.run_in_executor(None, self.consumer.poll, 0.1)
-
                 if msg is None:
                     continue
-
                 if msg.error():
                     logger.error(f"Kafka error: {msg.error()}")
-
                     continue
 
                 logger.info(
@@ -151,32 +139,24 @@ class KafkaConsumer:
                 if event_type in {"transfer.completed", "transfer.failed"}:
                     try:
                         payload = deserialize_from_json(msg.value())
-
                         await self.handle_transfer_result(event_type, payload)
-
                     except Exception:
                         logger.exception("Failed to process transfer result")
-
                     finally:
                         await loop.run_in_executor(None, self.consumer.commit, msg)
-
                     continue
 
                 if event_type != "message.created":
                     logger.debug("Ignoring Kafka event_type=%s", event_type)
                     await loop.run_in_executor(None, self.consumer.commit, msg)
-
                     continue
 
                 key_bytes = msg.key()
-
                 value_bytes = msg.value()
 
                 try:
                     payload = deserialize_from_json(value_bytes)
-
                     await self.handle_message_created(payload)
-
                     await loop.run_in_executor(None, self.consumer.commit, msg)
 
                 except Exception as e:
@@ -197,18 +177,28 @@ class KafkaConsumer:
         finally:
             self.consumer.close()
 
+    async def _get_graph(self):
+        if self._graph is None:
+            self._graph = await node_registry()
+        return self._graph
+
+    @staticmethod
+    def _schedule_title_generation(conversation_id: str, content: str, api_key: str | None = None) -> None:
+        logger.info(f"Generating title for new conversation {conversation_id}")
+
+        task = asyncio.create_task(
+            generate_and_publish_title(conversation_id, content, api_key)
+        )
+
+        _bg_tasks.add(task)
+        task.add_done_callback(_bg_tasks.discard)
+
     async def handle_message_created(self, payload: dict) -> None:
-
         logger.info(f"Processing message.created event: {payload}")
-
         message_id = payload["message_id"]
-
         conversation_id = payload["conversation_id"]
-
         content = payload["content"]
-
         user_id = payload.get("user_id")
-
         logger.info(
             "Starting graph execution message_id=%s conversation_id=%s",
             message_id,
@@ -216,41 +206,25 @@ class KafkaConsumer:
         )
 
         dedup_key = f"processed:{message_id}"
-
         logger.info(f"Checking deduplication key: {dedup_key}")
-
         was_new = await redis_client.set(
             dedup_key, "1", nx=True, ex=IDEMPOTENCY_TTL_SECONDS
         )
-
         if not was_new:
             logger.info(f"Message {message_id} already processed, skipping redelivery")
-
             return
 
         channel = conversation_channel(conversation_id)
-
-        if payload.get("is_new_conversation"):
-            logger.info(f"Generating title for new conversation {conversation_id}")
-
-            task = asyncio.create_task(
-                generate_and_publish_title(conversation_id, content)
-            )
-
-            _bg_tasks.add(task)
-
-            task.add_done_callback(_bg_tasks.discard)
-
+        is_new_conversation = bool(payload.get("is_new_conversation"))
         logger.info(f"Fetching graph for conversation {conversation_id}")
 
-        graph = await node_registry()
+        graph = await self._get_graph()
         logger.info("Graph ready conversation_id=%s", conversation_id)
 
-        config = {"configurable": {"thread_id": conversation_id}}
-
+        user_llm_api_key = await get_user_groq_key(user_id) if user_id else None
+        config = {"configurable": {"thread_id": conversation_id, "user_llm_api_key": user_llm_api_key}}
         state = await graph.aget_state(config)
         logger.info("Graph state loaded conversation_id=%s has_next=%s", conversation_id, bool(state.next))
-
         if state.next:
             resume_input = Command(resume=content)
 
@@ -258,13 +232,16 @@ class KafkaConsumer:
             resume_input = {
                 "messages": [HumanMessage(content=content)],
                 "user_id": user_id,
+                "user_email": payload.get("user_email"),
                 "conversation_id": conversation_id,
             }
 
         full_reply = ""
-        stream_metrics = StreamMetrics("groq", "openai/gpt-oss-safeguard-20b", "customer")
+        provider, model = get_model_name("customer")
+        stream_metrics = StreamMetrics(provider, model, "customer")
         output_chunks = 0
         output_tokens = 0
+        last_cancel_check = 0.0
 
         try:
             async for mode, data in graph.astream(
@@ -272,11 +249,13 @@ class KafkaConsumer:
                 stream_mode=["messages", "custom", "updates"],
                 config=config,
             ):
-                if await redis_client.get(f"cancelled:{message_id}"):
-                    logger.info("Graph execution cancelled message_id=%s", message_id)
-                    stream_metrics.finish(output_tokens or output_chunks)
-                    return
-
+                now = time.monotonic()
+                if now - last_cancel_check >= CANCEL_CHECK_INTERVAL_SECONDS:
+                    last_cancel_check = now
+                    if await redis_client.get(f"cancelled:{message_id}"):
+                        logger.info("Graph execution cancelled message_id=%s", message_id)
+                        stream_metrics.finish(output_tokens or output_chunks)
+                        return
                 logger.debug("Graph stream event message_id=%s mode=%s", message_id, mode)
 
                 if mode == "custom":
@@ -294,11 +273,6 @@ class KafkaConsumer:
                     )
 
                 elif mode == "messages":
-                    # Per-chunk INFO logging is intentionally disabled because
-                    # it adds overhead and floods the pod logs during streaming.
-                    # logger.info("the astream returned a 'messages' stream mode")
-                    # logger.info(f"the data is {data}")
-
                     message, metadata = data
 
                     if (
@@ -325,22 +299,13 @@ class KafkaConsumer:
                         )
 
                 elif mode == "updates":
-                    # Per-event INFO logging is intentionally disabled during
-                    # streaming to avoid unnecessary latency and log volume.
-                    # logger.info("the astream returned a 'updates' stream mode")
-                    # logger.info(f"the data is {data}")
-
                     data = _mapping(data)
-
                     if "__interrupt__" in data:
                         interrupt_obj = data["__interrupt__"][0]
-
                         value = interrupt_obj.value
-
                         question = (
                             value["question"] if isinstance(value, dict) else str(value)
                         )
-
                         payload = {
                             "type": "question",
                             "conversation_id": conversation_id,
@@ -354,14 +319,38 @@ class KafkaConsumer:
                             and value["cards"]
                         ):
                             payload["cards"] = value["cards"]
-
                         elif isinstance(value, dict) and value.get("card"):
                             payload["card"] = value["card"]
 
                         await redis_client.publish(channel, json.dumps(payload))
                         stream_metrics.finish(output_tokens or output_chunks)
-
+                        if is_new_conversation:
+                            self._schedule_title_generation(conversation_id, content, user_llm_api_key)
                         return
+
+                    for node_name, node_update in data.items():
+                        if node_name == "general_agent" or not isinstance(node_update, dict):
+                            continue
+                        for msg in node_update.get("messages") or []:
+                            if (
+                                isinstance(msg, AIMessage)
+                                and isinstance(msg.content, str)
+                                and msg.content
+                            ):
+                                full_reply += msg.content
+                                stream_metrics.observe_chunk()
+                                output_chunks += 1
+                                await redis_client.publish(
+                                    channel,
+                                    json.dumps(
+                                        {
+                                            "type": "token",
+                                            "conversation_id": conversation_id,
+                                            "message_id": message_id,
+                                            "delta": msg.content,
+                                        }
+                                    ),
+                                )
 
         except Exception:
             logger.exception("Graph execution failed message_id=%s", message_id)
@@ -395,6 +384,9 @@ class KafkaConsumer:
                 }
             ),
         )
+
+        if is_new_conversation:
+            self._schedule_title_generation(conversation_id, content, user_llm_api_key)
 
     async def handle_transfer_result(self, event_type: str, payload: dict) -> None:
 

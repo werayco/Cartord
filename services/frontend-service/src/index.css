@@ -40,12 +40,54 @@
   }
 }
 
+@keyframes thoughtShimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
 @layer utilities {
   .thought-slide-up-in {
     animation: thoughtSlideUpFadeIn 250ms ease-out both;
   }
   .thought-slide-up-out {
     animation: thoughtSlideUpFadeOut 250ms ease-out both;
+  }
+  .thought-shimmer {
+    background-image: linear-gradient(
+      110deg,
+      #64748b 30%,
+      #0f172a 50%,
+      #64748b 70%
+    );
+    background-size: 200% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    animation: thoughtShimmer 1.8s linear infinite;
+  }
+  :root[data-theme="dark"] .thought-shimmer {
+    background-image: linear-gradient(
+      110deg,
+      #94a3b8 30%,
+      #f8fafc 50%,
+      #94a3b8 70%
+    );
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .thought-shimmer {
+      animation: none;
+      background-image: none;
+      color: #64748b;
+      -webkit-text-fill-color: currentColor;
+    }
+    :root[data-theme="dark"] .thought-shimmer {
+      color: #94a3b8;
+    }
   }
 }
 
