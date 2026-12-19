@@ -282,7 +282,7 @@ class KafkaConsumer:
 
                         <li><strong>Order ID:</strong> {order_id}</li>
 
-                        <li><strong>Amount:</strong> ${subtotal:.2f}</li>
+                        <li><strong>Amount:</strong> ₦{subtotal:.2f}</li>
 
                     </ul>
 
@@ -315,7 +315,7 @@ class KafkaConsumer:
 
                         <li><strong>Order ID:</strong> {order_id}</li>
 
-                        <li><strong>Amount:</strong> ${subtotal:.2f}</li>
+                        <li><strong>Amount:</strong> ₦{subtotal:.2f}</li>
 
                     </ul>
 

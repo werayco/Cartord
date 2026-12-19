@@ -64,16 +64,6 @@ async def find_recipient(
         raise HTTPException(status_code=404, detail="Recipient does not exist")
     return {"id": str(buyer.id), "name": buyer.name, "username": buyer.username, "email": buyer.email}
 
-
-def _fernet() -> Fernet:
-    if not settings.LLM_API_KEY_ENCRYPTION_KEY:
-        raise HTTPException(status_code=503, detail="LLM key storage is not configured")
-    try:
-        return Fernet(settings.LLM_API_KEY_ENCRYPTION_KEY.encode())
-    except Exception as error:
-        raise HTTPException(status_code=503, detail="LLM key storage is misconfigured") from error
-
-
 @buyer_router.put("/profile/llm-api-key")
 async def save_llm_api_key(
     payload: LLMApiKeyRequest,
