@@ -1,5 +1,8 @@
 import { Link } from "react-router-dom";
+import { TransferWizard } from "../../components/TransferWizard";
+import { useState } from "react";
 import { paymentsApi } from "../../api/payments";
+import { authApi } from "../../api/auth";
 import { searchApi } from "../../api/search";
 import { useShop } from "../../context/ShopContext";
 import { useAuth } from "../../context/AuthContext";
@@ -16,6 +19,14 @@ const panelLink = "text-xs font-semibold text-accent hover:underline";
 const productGrid = "grid grid-cols-2 gap-3 xl:grid-cols-4";
 
 export default function BuyerOverview() {
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [transferStep, setTransferStep] = useState<"details" | "confirm">("details");
+  const [transferDone, setTransferDone] = useState(false);
+  const [recipientDetails, setRecipientDetails] = useState<{ name: string; username: string; email: string } | null>(null);
+  const [transferError, setTransferError] = useState("");
+  const [checkingRecipient, setCheckingRecipient] = useState(false);
+  const [recipient, setRecipient] = useState("");
+  const [amount, setAmount] = useState("");
   const { user } = useAuth();
   const { cartCount, wishlist, orders, recent } = useShop();
   const wallet = useAsync(() => paymentsApi.wallet("buyer"), []);
@@ -28,7 +39,15 @@ export default function BuyerOverview() {
   ];
 
   return (
-    <DashboardOverview title={`Welcome back, ${user?.name || user?.username || "there"}`} action={<LinkButton to="/chat" size="sm">Ask the AI assistant</LinkButton>}>
+    <DashboardOverview title={`Welcome back, ${user?.name || user?.username || "there"}`} action={
+      <div className="flex flex-wrap gap-2">
+        <LinkButton to="/chat" size="sm">Ask the AI assistant</LinkButton>
+          <button type="button" onClick={() => setTransferOpen(true)} className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-sm transition-colors hover:bg-blue-50">
+          <Icon name="send" size={15} /> Transfer money
+        </button>
+      </div>
+    }>
+      {transferOpen && <TransferWizard close={() => setTransferOpen(false)} completed={wallet.reload} />}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <OverviewMetric label="Wallet balance" loading={wallet.loading} value={wallet.error ? "—" : money(wallet.data?.balance)} note="Buyer wallet" />
         <OverviewMetric label="Items in cart" value={number.format(cartCount)} />

@@ -23,7 +23,8 @@ export function AuthLayout() {
           <ThemeToggle />
         </header>
         <main className="grid min-h-dvh md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <aside aria-hidden="true" className="auth-preview relative isolate hidden items-center justify-center overflow-hidden px-8 py-24 md:flex">
+          <aside aria-hidden="true" className="auth-preview relative isolate hidden items-center justify-center overflow-hidden md:flex">
+            <img src="/auth-shopping-illustration.png" alt="" className="auth-preview-image h-full min-h-dvh w-full object-cover object-center" />
             <div className="relative w-full max-w-64 py-8">
               <div className="absolute inset-x-1 bottom-5 top-8 -rotate-6 rounded-3xl bg-brand-700/25" />
               <div className="relative rounded-3xl border border-ink/10 bg-surface p-4 shadow-xl">

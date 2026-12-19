@@ -14,6 +14,12 @@ const buyerMenu = [
   { to: "/buyer/profile", label: "Settings", icon: "settings" },
 ] satisfies Array<{ to: string; label: string; icon: IconName; end?: boolean }>;
 
+function beginRouteTransition() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  document.documentElement.classList.add("route-leaving");
+  window.setTimeout(() => document.documentElement.classList.remove("route-leaving"), 260);
+}
+
 function Navbar() {
   const { status, role, logout } = useAuth();
   const { cartCount } = useShop();
@@ -27,7 +33,7 @@ function Navbar() {
     : buyerMenu;
 
   const link = ({ isActive }: { isActive: boolean }) =>
-    `rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${isActive ? (themed ? "landing-surface shadow-sm" : "bg-white/15") : (themed ? "landing-hover" : "hover:bg-white/10")}`;
+    `nav-swash-link rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${isActive ? (themed ? "landing-surface shadow-sm" : "bg-white/15") : (themed ? "landing-hover" : "hover:bg-white/10")}`;
 
   return (
     <header className={`z-40 ${isHome ? "relative" : themed ? "landing-header sticky top-0 backdrop-blur" : "public-nav-solid sticky top-0 bg-brand-800 text-white"}`}>
@@ -36,8 +42,6 @@ function Navbar() {
         <nav className={`hidden items-center gap-1 ${isHome || themed ? "lg:flex absolute left-1/2 -translate-x-1/2" : "ml-4 lg:flex"}`} aria-label="Main">
           {themed && <NavLink to="/" end className={link}>Home</NavLink>}
           <NavLink to="/shop" className={link}>Shop</NavLink>
-          <NavLink to="/signup?role=seller" className={link}>Sell</NavLink>
-          {themed && <a href="/#faq" className="rounded-full px-3 py-1.5 text-sm font-semibold transition-colors landing-hover">FAQ</a>}
           {status !== "authed" && <NavLink to="/chat" className={link}>AI assistant</NavLink>}
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -54,11 +58,11 @@ function Navbar() {
           {status === "authed" ? null : themed ? (
             <>
               {!isHome && <Link to="/signup" className="rounded-full landing-yellow px-3 py-2 text-sm font-semibold transition-colors sm:px-4">Sign up</Link>}
-              <Link to="/signin" className={isHome ? "landing-secondary hidden items-center gap-1.5 rounded-lg border landing-border px-2.5 py-2 text-xs font-semibold sm:inline-flex sm:px-4 sm:text-sm" : "landing-secondary hidden rounded-full px-5 py-2 text-sm font-semibold transition-colors sm:inline-flex"}>Sign in {isHome && <Icon name="arrow" size={13} className="-rotate-45" />}</Link>
+              <Link onClick={beginRouteTransition} to="/signin" className={isHome ? "landing-secondary hidden items-center gap-1.5 rounded-lg border landing-border px-2.5 py-2 text-xs font-semibold sm:inline-flex sm:px-4 sm:text-sm" : "landing-secondary hidden rounded-full px-5 py-2 text-sm font-semibold transition-colors sm:inline-flex"}>Sign in {isHome && <Icon name="arrow" size={13} className="-rotate-45" />}</Link>
             </>
           ) : (
             <>
-              <Link to="/signin" className="hidden px-3 text-sm font-semibold hover:underline sm:inline">Sign in</Link>
+              <Link onClick={beginRouteTransition} to="/signin" className="hidden px-3 text-sm font-semibold hover:underline sm:inline">Sign in</Link>
               <LinkButton to="/signup" size="sm">Get started</LinkButton>
             </>
           )}

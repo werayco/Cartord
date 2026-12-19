@@ -84,6 +84,7 @@ export interface SessionUser {
   shipping_address?: string;
   phone_number?: string;
   profile_picture_url?: string;
+  is_verified: boolean;
 }
 
 export function normalizeUser(raw: unknown): SessionUser {
@@ -96,5 +97,6 @@ export function normalizeUser(raw: unknown): SessionUser {
     shipping_address: r.shipping_address ? String(r.shipping_address) : undefined,
     phone_number: r.phone_number ? String(r.phone_number) : undefined,
     profile_picture_url: (r.profile_picture_url ?? r.profile_picture) ? String(r.profile_picture_url ?? r.profile_picture) : undefined,
+    is_verified: Boolean(r.is_verified),
   };
 }

@@ -1,6 +1,20 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { authApi } from "../../api/auth";
+
+export function VerifyEmail() {
+  const [params] = useSearchParams();
+  const [message, setMessage] = useState("Verifying your email…");
+  useEffect(() => {
+    const token = params.get("token");
+    if (!token) { setMessage("This verification link is missing or invalid."); return; }
+    authApi.confirmVerification(token)
+      .then(() => setMessage("Your email has been verified. You can now sign in and continue."))
+      .catch(() => setMessage("This verification link is invalid or expired. Please request a new one from your profile."));
+  }, [params]);
+  return <div className="card space-y-4 p-6 text-center"><h1 className="text-2xl font-extrabold">Email verification</h1><p className="text-ink/70">{message}</p><Link to="/signin" className="inline-block font-semibold text-accent hover:underline">Go to sign in</Link></div>;
+}
 import { GapNotice } from "../../components/ui/feedback";
-import { useState } from "react";
 import { request } from "../../api/http";
 
 interface Props {

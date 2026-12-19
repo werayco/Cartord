@@ -2,6 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+html::after {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  background: rgb(var(--app-page));
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms cubic-bezier(0.2, 0.65, 0.25, 1);
+}
+
+html.route-leaving::after {
+  opacity: 1;
+  transition-duration: 80ms;
+}
+
 @keyframes landingBubbleDrift {
   from { transform: translate3d(-0.5%, 1%, 0); }
   to { transform: translate3d(1.5%, -4%, 0); }
@@ -329,6 +345,23 @@
   to { opacity: 1; translate: 0 0; }
 }
 
+.auth-progress-message {
+  animation: interface-enter 260ms var(--motion-ease) both;
+}
+
+.auth-progress-dots {
+  display: inline-block;
+  width: 1.1em;
+  overflow: hidden;
+  vertical-align: bottom;
+  animation: auth-progress-dots 900ms steps(4, end) infinite;
+}
+
+@keyframes auth-progress-dots {
+  from { width: 0; }
+  to { width: 1.1em; }
+}
+
 @keyframes interface-fade {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -416,6 +449,37 @@
 }
 
 @layer components {
+  .nav-swash-link {
+    position: relative;
+  }
+
+  .auth-layout {
+    transition: background-color 520ms ease, background-image 520ms ease;
+  }
+  .auth-layout:has(.role-tabs button[aria-selected="true"]:last-child) {
+    background-color: rgb(var(--app-page));
+    background-image:
+      radial-gradient(circle at 82% 18%, rgb(var(--app-accent) / 0.16), transparent 34%),
+      linear-gradient(135deg, rgb(var(--app-page)), rgb(var(--app-surface) / 0.72));
+  }
+
+  .role-tabs {
+    --role-count: 2;
+    --role-index: 0;
+    isolation: isolate;
+  }
+  .role-tabs__indicator {
+    position: absolute;
+    z-index: 0;
+    inset-block: 0.25rem;
+    left: 0.25rem;
+    width: calc((100% - 0.5rem) / var(--role-count));
+    border-radius: 999px;
+    background: rgb(var(--app-surface));
+    box-shadow: 0 1px 3px rgb(15 23 42 / 0.14);
+    transform: translateX(calc(var(--role-index) * 100%));
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 420ms ease;
+  }
   .auth-preview::before {
     position: absolute;
     z-index: -1;
@@ -429,6 +493,8 @@
   .auth-preview {
     background: linear-gradient(150deg, #dce9ff, #e7f1ff 61%, #eef0fc);
   }
+  .auth-preview > div { display: none; }
+  .auth-preview-image { position: absolute; inset: 0; }
 
   :root[data-theme="dark"] .auth-preview::before { opacity: 0.16; }
   :root[data-theme="dark"] .auth-preview {

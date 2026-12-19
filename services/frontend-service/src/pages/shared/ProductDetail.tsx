@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { searchApi } from "../../api/search";
 import { useAuth } from "../../context/AuthContext";
 import { useShop } from "../../context/ShopContext";
@@ -13,6 +13,8 @@ import { money } from "../../lib/format";
 export default function ProductDetail() {
   const { sku = "" } = useParams();
   const { role } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { addToCart, toggleWish, isWished, pushRecent } = useShop();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -103,6 +105,10 @@ export default function ProductDetail() {
                 </p>
               )}
             </div>
+          ) : role === null ? (
+            <Button className="mt-6" disabled={soldOut} onClick={() => navigate(`/signin?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`)}>
+              <Icon name="cart" size={16} /> {soldOut ? "Unavailable" : "Sign in to add to cart"}
+            </Button>
           ) : (
             <p className="mt-6 text-sm text-ink/60">Sign in with a buyer account to purchase.</p>
           )}

@@ -4,8 +4,16 @@ from app.db.session import get_db
 from app.models.outbox import OutboxEvent
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import Depends
+from app.models.buyer import Buyer
+from app.models.seller import Seller
+from app.services.email_verification import verify_email
 
 password_reset_router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+
+
+@password_reset_router.get("/verify-email")
+async def verify_account_email(token: str, db: AsyncSession = Depends(get_db)):
+    return await verify_email(token, {"buyer": Buyer, "seller": Seller}, db)
 
 
 @password_reset_router.post(

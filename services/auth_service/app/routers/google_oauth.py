@@ -34,8 +34,6 @@ async def google_callback(
         raise HTTPException(status_code=400, detail="Invalid or expired OAuth state")
     profile = await exchange_code(code)
     result = await login_or_create(profile, role, db)
-    # Keep tokens in the URL fragment so the browser sends neither token to the
-    # frontend server in the HTTP request nor exposes them in the referrer.
     frontend_url = settings.FRONTEND_BASE_URL.rstrip("/") + "/auth/google/callback"
     fragment = urlencode(
         {

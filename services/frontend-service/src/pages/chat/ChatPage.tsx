@@ -2,7 +2,7 @@ import { ThemeToggle } from "../../components/ui/ThemeToggle";
 import { RouteContent } from "../../components/layout/RouteContent";
 import { SidebarDrawer } from "../../components/layout/SidebarDrawer";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ChatSocket, submitAIMessageFeedback, type ChatCard, type ChatStatus, type IncomingChat } from "../../api/ai";
 import { tokenStore } from "../../api/tokenStore";
 import type { Product } from "../../api/types";
@@ -76,6 +76,7 @@ function groupHistory(chats: Conversation[]) {
 const newConversation = (): Conversation => ({ id: uid(), title: "New chat", updatedAt: Date.now(), messages: [] });
 
 export default function ChatPage() {
+  const location = useLocation();
   const { user, role, logout } = useAuth();
   const [chats, setChats] = usePersisted<Conversation[]>(user ? `cartord.${user.username}.chats` : null, []);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -85,6 +86,7 @@ export default function ChatPage() {
   const [switchingChat, setSwitchingChat] = useState(false);
   const [sidebar, setSidebar] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [accountMenu, setAccountMenu] = useState(false);
   const [copyStatus, setCopyStatus] = useState<{ id: string; label: string } | null>(null);
   const socket = useRef<ChatSocket | null>(null);
   const activeRef = useRef<string | null>(null);
@@ -93,6 +95,14 @@ export default function ChatPage() {
   const speechBaseDraftRef = useRef("");
   const timer = useRef<number | undefined>(undefined);
   const bottom = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const prompt = (location.state as { transferPrompt?: string } | null)?.transferPrompt;
+    if (prompt) {
+      setDraft(prompt);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [location.state]);
 
   const speech = useSpeechToText({
     onTranscript: useCallback((transcript: string) => {
@@ -497,9 +507,30 @@ export default function ChatPage() {
           </div>
         ))}
       </nav>
-      <button type="button" onClick={logout} className="mt-3 flex items-center gap-2 rounded-lg border-t border-ink/10 px-2 pt-3 text-sm font-semibold text-ink/70 hover:bg-ink/5 hover:text-ink">
-        <Icon name="logout" size={16} /> Log out
-      </button>
+      <div className="relative mt-3 border-t border-ink/10 pt-3">
+        {accountMenu && (
+          <div className="absolute bottom-[calc(100%+0.5rem)] left-0 right-0 z-20 rounded-xl border border-ink/10 bg-surface p-1.5 shadow-xl" role="menu">
+            <Link to={role === "seller" ? "/seller/profile" : "/buyer/profile"} onClick={() => setAccountMenu(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-ink/5" role="menuitem">
+              <Icon name="user" size={16} /> Profile
+            </Link>
+            <Link to={homeFor(role)} onClick={() => setAccountMenu(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-ink/5" role="menuitem">
+              <Icon name="home" size={16} /> Home
+            </Link>
+            <button type="button" onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50" role="menuitem">
+              <Icon name="logout" size={16} /> Log out
+            </button>
+          </div>
+        )}
+        <div className="flex items-center gap-2 px-1">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-600 text-xs font-bold text-white">
+            {user?.profile_picture_url ? <img src={user.profile_picture_url} alt="" className="h-full w-full object-cover" /> : (user?.name || user?.username || "?").slice(0, 1).toUpperCase()}
+          </div>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{user?.name || user?.username || "Account"}</span>
+          <button type="button" onClick={() => setAccountMenu((open) => !open)} className="rounded-lg p-2 text-ink/70 hover:bg-ink/5 hover:text-ink" aria-label="Account settings" aria-expanded={accountMenu}>
+            <Icon name="settings" size={18} />
+          </button>
+        </div>
+      </div>
     </div>
   );
 

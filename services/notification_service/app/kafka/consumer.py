@@ -205,6 +205,28 @@ class KafkaConsumer:
             from_name="Cartord",
         )
 
+    async def _send_verification_email(self, event_data: dict):
+        email = event_data.get("email")
+        verification_url = event_data.get("verification_url")
+        if not email or not verification_url or not self._is_valid_email(email):
+            logger.error("Invalid account verification event")
+            return
+
+        role = html.escape(str(event_data.get("role", "account")))
+        name = html.escape(str(event_data.get("username") or "there"))
+        await email_service.send_email(
+            to=email,
+            subject="Verify your Cartord account",
+            html_body=(
+                f"<html><body><h1>Verify your Cartord account</h1>"
+                f"<p>Hi {name},</p><p>Click the link below to verify your {role} account:</p>"
+                f'<p><a href="{html.escape(str(verification_url))}">Verify my account</a></p>'
+                f"<p>The link expires in 15 minutes.</p></body></html>"
+            ),
+            from_email=settings.EMAIL_FROM.strip(),
+            from_name="Cartord",
+        )
+
     async def _send_payment_email(self, event_data: dict, status: str):
 
         try:
@@ -361,6 +383,8 @@ class KafkaConsumer:
 
             elif event_type == "password.reset.requested":
                 await self._send_password_reset_email(value)
+            elif event_type == "account.verification.requested":
+                await self._send_verification_email(value)
 
             elif event_type == "transfer.otp.requested":
                 await self._send_transfer_otp_email(value)
