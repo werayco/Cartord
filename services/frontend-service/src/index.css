@@ -583,6 +583,29 @@ html.route-leaving::after {
       radial-gradient(ellipse at 63% 12%, rgb(96 165 250 / 0.12), transparent 47%);
   }
 
+  .auth-account,
+  .auth-account .auth-dashboard-panel,
+  .auth-account .auth-dashboard-panel :where(div, h2, p, img, figcaption) {
+    transition: background-color 400ms ease, color 400ms ease,
+      border-color 400ms ease, box-shadow 400ms ease, opacity 400ms ease;
+  }
+  .auth-account::before {
+    opacity: 1;
+    transition: opacity 400ms ease;
+  }
+  :root[data-theme="dark"] .auth-account {
+    background-color: #0b1120;
+  }
+  :root[data-theme="dark"] .auth-account::before {
+    opacity: 0;
+  }
+  :root[data-theme="dark"] .auth-dashboard-panel {
+    box-shadow: inset 0 0 0 1px rgb(148 163 184 / 0.12);
+  }
+  :root[data-theme="dark"] .auth-dashboard-image {
+    border-color: rgb(148 163 184 / 0.22);
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .fluid-backdrop::before {
       animation: blue-backdrop-drift 18s ease-in-out infinite alternate;

@@ -47,7 +47,7 @@ class PaymentProcessorController:
             raise ValueError("transfer.initiate.requested requires a valid OTP")
         otp = str(otp)
         amount = Decimal(str(event["amount"]))
-        if not amount.is_finite() or amount <= 0 or amount > 1000000:
+        if not amount.is_finite() or amount <= 0 or amount > 1000000: # issue #1: arbitrary upper limit for transfer amount
             raise ValueError("Invalid transfer amount")
         if str(event["sender_id"]) == str(event["recipient_id"]):
             raise ValueError("Self transfers are not allowed")
@@ -62,9 +62,7 @@ class PaymentProcessorController:
             otp_hash=hashlib.sha256(otp.encode()).hexdigest(),
             otp_expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
         )
-
         db.add(transfer)
-
         await db.commit()
 
     @staticmethod

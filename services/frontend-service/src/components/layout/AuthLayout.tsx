@@ -1,8 +1,9 @@
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { RouteContent } from "./RouteContent";
-import { Outlet, useMatch } from "react-router-dom";
+import { Link, Outlet, useMatch } from "react-router-dom";
 import { Logo } from "../Logo";
 import { Icon, type IconName } from "../ui/Icon";
+import { useTheme } from "../../context/ThemeContext";
 
 const highlights: { icon: IconName; text: string }[] = [
   { icon: "store", text: "Find products from independent sellers" },
@@ -11,18 +12,42 @@ const highlights: { icon: IconName; text: string }[] = [
 ];
 
 export function AuthLayout() {
+  const { darkMode } = useTheme();
   const signIn = useMatch("/signin");
   const signUp = useMatch("/signup");
   const forgotPassword = useMatch("/forgot-password");
+  const showDashboardPreview = Boolean(signIn || signUp);
 
   if (signIn || signUp || forgotPassword) {
     return (
-      <div className="auth-layout fluid-backdrop relative min-h-dvh bg-surface">
+      <div className={`auth-layout fluid-backdrop relative min-h-dvh bg-surface ${showDashboardPreview ? "auth-account" : ""}`}>
         <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
-          <Logo />
-          <ThemeToggle />
+          {!showDashboardPreview && <Logo />}
+          <div className="ml-auto flex items-center gap-3">
+            {showDashboardPreview && (
+              <Link to="/" className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-ink/5">
+                <Icon name="home" size={16} /> Home
+              </Link>
+            )}
+            <ThemeToggle />
+          </div>
         </header>
         <main className="grid min-h-dvh md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          {showDashboardPreview ? (
+            <aside className={`auth-dashboard-panel relative isolate my-5 ml-5 hidden flex-col justify-center overflow-hidden rounded-2xl px-7 pb-8 pt-24 md:flex lg:my-6 lg:ml-6 lg:px-12 ${darkMode ? "bg-white text-fixed-ink" : "bg-fixed-ink text-white"}`}>
+              <div aria-hidden="true" className={`pointer-events-none absolute -right-32 -top-32 -z-10 h-[32rem] w-[32rem] rounded-full border-[70px] ${darkMode ? "border-slate-100" : "border-white/5"}`} />
+              <div aria-hidden="true" className={`pointer-events-none absolute -bottom-40 -left-32 -z-10 h-[32rem] w-[32rem] rotate-12 rounded-[5rem] border-[65px] ${darkMode ? "border-slate-100" : "border-white/5"}`} />
+              <h2 className="max-w-sm text-3xl font-medium leading-tight tracking-tight lg:text-4xl">Your shopping, all in one place.</h2>
+              <p className={`mt-4 max-w-sm text-sm leading-relaxed ${darkMode ? "text-slate-600" : "text-white/75"}`}>Manage your wallet, keep track of orders, and discover your next favorite.</p>
+              <figure className="relative mt-8">
+                <div className="grid" role="img" aria-label="Cartord buyer dashboard showing sample wallet balance, orders, and saved products">
+                  <img src="/auth-dashboard-preview.png" width={1440} height={1080} alt="" aria-hidden="true" className={`auth-dashboard-image col-start-1 row-start-1 mx-auto max-h-[40dvh] w-auto max-w-full rounded-xl border border-white/20 shadow-2xl ${darkMode ? "opacity-0" : "opacity-100"}`} />
+                  <img src="/auth-dashboard-preview-dark.png" width={1440} height={1080} alt="" aria-hidden="true" className={`auth-dashboard-image col-start-1 row-start-1 mx-auto max-h-[40dvh] w-auto max-w-full rounded-xl border border-slate-200 shadow-2xl ${darkMode ? "opacity-100" : "opacity-0"}`} />
+                </div>
+                <figcaption className={`mt-4 text-center text-xs ${darkMode ? "text-slate-500" : "text-white/65"}`}>A little preview of your dashboard · Sample data</figcaption>
+              </figure>
+            </aside>
+          ) : (
           <aside aria-hidden="true" className="auth-preview relative isolate hidden items-center justify-center overflow-hidden md:flex">
             <img src="/auth-shopping-illustration.png" alt="" className="auth-preview-image h-full min-h-dvh w-full object-cover object-center" />
             <div className="relative w-full max-w-64 py-8">
@@ -48,6 +73,7 @@ export function AuthLayout() {
               </div>
             </div>
           </aside>
+          )}
           <RouteContent className="grid min-w-0 place-items-center px-6 pb-10 pt-24 sm:px-12 lg:pb-14">
             <Outlet />
           </RouteContent>
