@@ -101,6 +101,7 @@ async def login_or_create(
             "username": username,
             "password": hash_password(secrets.token_urlsafe(32)),
             "profile_picture_url": profile.get("picture"),
+            "is_verified": True,
         }
         if role == "buyer":
             values["shipping_address"] = ""
@@ -111,6 +112,7 @@ async def login_or_create(
     else:
         user.name = profile.get("name") or user.name
         user.profile_picture_url = profile.get("picture") or user.profile_picture_url
+        user.is_verified = True
     await db.flush()
     if created:
         db.add(

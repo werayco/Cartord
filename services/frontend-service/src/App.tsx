@@ -1,5 +1,5 @@
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AuthLayout } from "./components/layout/AuthLayout";
 import { DashboardLayout, type NavItem } from "./components/layout/DashboardLayout";
 import { PublicLayout } from "./components/layout/PublicLayout";
@@ -12,7 +12,7 @@ import { resolveRole } from "./lib/jwt";
 import Landing from "./pages/Landing";
 import SignIn from "./pages/auth/SignIn";
 import SignUp from "./pages/auth/SignUp";
-import { ForgotPassword, MfaPage, VerifyAccount } from "./pages/auth/FeatureGap";
+import { ForgotPassword, MfaPage, VerifyAccount, VerifyEmail } from "./pages/auth/FeatureGap";
 import Shop from "./pages/shared/Shop";
 import ProductDetail from "./pages/shared/ProductDetail";
 import WalletPage from "./pages/shared/WalletPage";
@@ -80,20 +80,38 @@ function NotFound() {
 }
 
 function GoogleOAuthCallback() {
+  const messages = [
+    "Retrieving your data",
+    "Making things look nice for you",
+    "Setting up your Cartord experience",
+    "Almost ready",
+  ];
+  const [messageIndex, setMessageIndex] = useState(0);
+
   useEffect(() => {
+    const messageTimer = window.setInterval(() => {
+      setMessageIndex((index) => (index + 1) % messages.length);
+    }, 900);
     const tokens = extractTokens(Object.fromEntries(new URLSearchParams(window.location.hash.slice(1))));
     if (!tokens.access) {
       window.location.replace("/signin");
-      return;
+      return () => window.clearInterval(messageTimer);
     }
 
     const role = resolveRole(tokens.access, "buyer");
     tokenStore.set({ access: tokens.access, refresh: tokens.refresh, role }, true);
     // Reload so AuthProvider initializes its in-memory state from tokenStore.
     window.location.replace(role === "buyer" ? "/shop" : homeFor(role));
+    return () => window.clearInterval(messageTimer);
   }, []);
 
-  return <div className="p-8 text-center">Signing you in…</div>;
+  return (
+    <div className="auth-progress flex min-h-[55vh] items-center justify-center px-6 text-center">
+      <p key={messageIndex} className="auth-progress-message text-lg font-medium text-ink/75">
+        {messages[messageIndex]}<span className="auth-progress-dots" aria-hidden="true">…</span>
+      </p>
+    </div>
+  );
 }
 
 export default function App() {
@@ -101,15 +119,14 @@ export default function App() {
     <Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<Landing />} />
-        <Route element={<RequireAuth />}>
-          <Route path="shop" element={<Shop />} />
-          <Route path="product/:sku" element={<ProductDetail />} />
-        </Route>
+        <Route path="shop" element={<Shop />} />
+        <Route path="product/:sku" element={<ProductDetail />} />
         <Route path="*" element={<NotFound />} />
       </Route>
 
       <Route element={<AuthLayout />}>
         <Route path="auth/google/callback" element={<GoogleOAuthCallback />} />
+        <Route path="verify-email" element={<VerifyEmail />} />
         <Route path="signin" element={<SignIn />} />
         <Route path="signup" element={<SignUp />} />
         <Route path="forgot-password" element={<ForgotPassword />} />

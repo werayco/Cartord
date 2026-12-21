@@ -97,6 +97,7 @@ export default function BuyerProfile() {
   return (
     <>
       <PageHeader title="My profile" subtitle="Manage your account information." />
+      {!user?.is_verified && <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><p className="font-semibold">Your email is not verified.</p><p className="mt-1">Request a verification email, then check your inbox and spam folder.</p><button type="button" className="mt-2 font-semibold underline" onClick={() => authApi.requestVerification("buyer").then(() => setMsg({ ok: "Verification email sent. Check your inbox and spam folder." })).catch((error) => setMsg({ err: errorMessage(error) }))}>Send verification email</button></div>}
       <div className="grid gap-6 xl:grid-cols-2">
         <form onSubmit={submit} className="card space-y-4 p-6" noValidate>
           <div className="flex items-center gap-4">
@@ -108,7 +109,7 @@ export default function BuyerProfile() {
               </label>
             </div>
             <div>
-              <p className="font-bold">{user?.name}</p>
+              <p className="font-bold">{user?.name} {user?.is_verified && <span className="text-accent" title="Verified">✓</span>}</p>
               <p className="text-sm text-ink/60">@{user?.username}</p>
             </div>
           </div>

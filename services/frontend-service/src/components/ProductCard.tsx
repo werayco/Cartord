@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { Product } from "../api/types";
 import { useAuth } from "../context/AuthContext";
 import { useShop } from "../context/ShopContext";
@@ -42,6 +42,8 @@ export function StockBadge({ qty }: { qty: number }) {
 
 export function ProductCard({ product, compact = false, catalogue = false }: { product: Product; compact?: boolean; catalogue?: boolean }) {
   const { role } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { addToCart, toggleWish, isWished } = useShop();
   const wished = isWished(product.sku);
   const soldOut = product.available_quantity <= 0;
@@ -73,8 +75,15 @@ export function ProductCard({ product, compact = false, catalogue = false }: { p
           <StockBadge qty={product.available_quantity} />
         </div>
       </div>
-      {role === "buyer" && !compact && (
-        <Button variant={catalogue ? "ghost" : "outline"} size="sm" className={`mt-3 w-full ${catalogue ? "min-h-9 landing-secondary" : ""}`} disabled={soldOut} onClick={() => addToCart(product)}>
+      {!compact && (
+        <Button variant={catalogue ? "ghost" : "outline"} size="sm" className={`mt-3 w-full ${catalogue ? "min-h-9 landing-secondary" : ""}`} disabled={role === "buyer" && soldOut} onClick={() => {
+          if (role !== "buyer") {
+            const from = `${location.pathname}${location.search}`;
+            navigate(`/signin?redirect=${encodeURIComponent(from)}`);
+            return;
+          }
+          addToCart(product);
+        }}>
           <Icon name="cart" size={14} /> {soldOut ? "Unavailable" : "Add to cart"}
         </Button>
       )}

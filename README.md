@@ -1,7 +1,10 @@
 <div align="center">
- <img src="shared/images/cartord-logo-ii-nbg.png" alt="Cartord Logo" width="300"/>
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="services/frontend-service/public/cartord-logo-dark.svg">
+   <img src="services/frontend-service/public/cartord-logo-light.svg" alt="Cartord Logo" width="300">
+ </picture>
 
- <sub>The Cartord logo was designed by me using Adobe Illustrator. Click <a href="shared/images/cartord-logo.ai">here</a> to view the editable file.</sub>
+ <sub>The Cartord logo was designed by <a href="https://www.linkedin.com/in/ayodeji-ray-a27547220">me</a> using Adobe Illustrator. Click <a href="shared/images/cartord-logo.ai">here</a> to view the editable file.</sub>
 
  <br/>
 

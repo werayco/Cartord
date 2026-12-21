@@ -46,7 +46,7 @@ export function DashboardLayout({ variant, nav }: { variant: Variant; nav: NavIt
     <div className={`flex h-full min-w-0 flex-col overflow-y-auto py-4 ${compact ? "px-2" : "px-4"} ${light ? "rounded-2xl bg-surface text-ink/75" : "bg-ink-800 text-white/80"}`}>
       {compact ? (
         <Link to={`/${variant}`} title="Dashboard home" aria-label="Dashboard home" className={`grid h-11 shrink-0 place-items-center rounded-xl ${hover}`}>
-          <img src="/cartord-logo-alone.png" alt="" className="h-7 w-8 object-contain" />
+          <img src="/cartord-icon.svg" width={128} height={128} alt="" className="h-10 w-10 object-contain" />
         </Link>
       ) : (
         <div className="px-2 py-2">

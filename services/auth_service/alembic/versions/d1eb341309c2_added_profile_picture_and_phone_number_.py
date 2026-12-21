@@ -19,13 +19,15 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-
-    op.add_column("buyer", sa.Column("phone_number", sa.String(), nullable=True))
-    op.add_column("buyer", sa.Column("profile_picture_url", sa.String(), nullable=True))
-    op.add_column("seller", sa.Column("phone_number", sa.String(), nullable=True))
-    op.add_column(
-        "seller", sa.Column("profile_picture_url", sa.String(), nullable=True)
-    )
+    inspector = sa.inspect(op.get_bind())
+    columns = {
+        table: {column["name"] for column in inspector.get_columns(table)}
+        for table in ("buyer", "seller")
+    }
+    for table in ("buyer", "seller"):
+        for name in ("phone_number", "profile_picture_url"):
+            if name not in columns[table]:
+                op.add_column(table, sa.Column(name, sa.String(), nullable=True))
 
 
 def downgrade() -> None:

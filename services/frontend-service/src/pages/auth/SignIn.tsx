@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { errorMessage } from "../../api/http";
@@ -43,8 +43,19 @@ export function RoleTabs<T extends string>({
   onChange: (v: T) => void;
   options: Array<{ id: T; label: string }>;
 }) {
+  const activeIndex = Math.max(0, options.findIndex((option) => option.id === value));
+
   return (
-    <div role="tablist" className="grid rounded-full border border-ink/10 bg-cream p-1" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
+    <div
+      role="tablist"
+      className="role-tabs relative grid rounded-full border border-ink/10 bg-cream p-1"
+      style={{
+        gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`,
+        "--role-count": options.length,
+        "--role-index": activeIndex,
+      } as CSSProperties}
+    >
+      <span className="role-tabs__indicator" aria-hidden="true" />
       {options.map((o) => (
         <button
           key={o.id}
@@ -52,7 +63,7 @@ export function RoleTabs<T extends string>({
           type="button"
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
-          className={`rounded-full py-2 text-sm font-semibold transition-colors ${value === o.id ? "bg-surface text-ink shadow-sm" : "text-ink/70 hover:text-ink"}`}
+          className={`relative z-[1] rounded-full py-2 text-sm font-semibold transition-colors ${value === o.id ? "text-ink" : "text-ink/70 hover:text-ink"}`}
         >
           {o.label}
         </button>
