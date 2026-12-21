@@ -16,7 +16,7 @@ export function AuthLayout() {
   const signIn = useMatch("/signin");
   const signUp = useMatch("/signup");
   const forgotPassword = useMatch("/forgot-password");
-  const showDashboardPreview = Boolean(signIn || signUp);
+  const showDashboardPreview = Boolean(signIn || signUp || forgotPassword);
 
   if (signIn || signUp || forgotPassword) {
     return (
