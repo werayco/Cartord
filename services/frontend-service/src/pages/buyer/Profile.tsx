@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { authApi } from "../../api/auth";
 import { errorMessage } from "../../api/http";
 import { useAuth } from "../../context/AuthContext";
@@ -97,6 +98,10 @@ export default function BuyerProfile() {
   return (
     <>
       <PageHeader title="My profile" subtitle="Manage your account information." />
+      <section className="card flex flex-wrap items-center justify-between gap-4 p-6">
+        <div><h2 className="font-semibold">Your shopping preferences</h2><p className="mt-1 text-sm text-ink/65">Update your interests, budget, and the recommendations you want to see.</p></div>
+        <Link to="/onboarding" state={{ returnTo: "/buyer/profile" }} className="rounded-full bg-fixed-ink px-5 py-3 text-sm font-semibold text-white">Personalize Cartord</Link>
+      </section>
       {!user?.is_verified && <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><p className="font-semibold">Your email is not verified.</p><p className="mt-1">Request a verification email, then check your inbox and spam folder.</p><button type="button" className="mt-2 font-semibold underline" onClick={() => authApi.requestVerification("buyer").then(() => setMsg({ ok: "Verification email sent. Check your inbox and spam folder." })).catch((error) => setMsg({ err: errorMessage(error) }))}>Send verification email</button></div>}
       <div className="grid gap-6 xl:grid-cols-2">
         <form onSubmit={submit} className="card space-y-4 p-6" noValidate>

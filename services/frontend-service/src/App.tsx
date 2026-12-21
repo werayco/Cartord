@@ -4,6 +4,8 @@ import { AuthLayout } from "./components/layout/AuthLayout";
 import { DashboardLayout, type NavItem } from "./components/layout/DashboardLayout";
 import { PublicLayout } from "./components/layout/PublicLayout";
 import { useAuth } from "./context/AuthContext";
+import { OnboardingProvider } from "./context/OnboardingContext";
+import Onboarding from "./pages/buyer/Onboarding";
 import { RequireAuth } from "./routes/RequireAuth";
 import { homeFor } from "./lib/routes";
 import { extractTokens, tokenStore } from "./api/tokenStore";
@@ -116,7 +118,7 @@ function GoogleOAuthCallback() {
 
 export default function App() {
   return (
-    <Routes>
+    <OnboardingProvider><Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<Landing />} />
         <Route path="shop" element={<Shop />} />
@@ -140,6 +142,7 @@ export default function App() {
       </Route>
 
       <Route element={<RequireAuth roles={["buyer"]} />}>
+        <Route path="onboarding" element={<Onboarding />} />
         <Route path="buyer" element={<DashboardLayout variant="buyer" nav={buyerNav} />}>
           <Route index element={<BuyerOverview />} />
           <Route path="orders" element={<BuyerOrders />} />
@@ -212,7 +215,7 @@ export default function App() {
           />
         </Route>
       </Route>
-    </Routes>
+    </Routes></OnboardingProvider>
   );
 }
 
