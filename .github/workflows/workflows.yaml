@@ -74,6 +74,7 @@ jobs:
           context: ${{ matrix.context || format('./services/{0}', matrix.service) }}
           file: ${{ matrix.dockerfile || format('./services/{0}/Dockerfile', matrix.service) }}
           push: true
+          secrets: ${{ matrix.service == 'ai_service' && format('hf_token=HF_TOKEN={0}', secrets.HF_TOKEN) || '' }}
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.image }}:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.image }}:${{ github.sha }}
