@@ -1,0 +1,17 @@
+from uuid import UUID
+from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.controllers.payment_controller import PaymentProcessorController
+from app.core.schemas import StartTransfer, VerifyOTP
+from app.core.utils import get_current_user
+from app.db.session import get_db
+
+router = APIRouter(prefix="/api/v1/wallets/transfers", tags=["transfers"])
+
+@router.post("", status_code=201)
+async def start(body: StartTransfer, user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await PaymentProcessorController.start_transfer(body, user, db)
+
+@router.post("/{transfer_id}/verify-otp")
+async def verify(transfer_id: UUID, body: VerifyOTP, user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await PaymentProcessorController.verify_transfer_otp(transfer_id, body, user, db)
