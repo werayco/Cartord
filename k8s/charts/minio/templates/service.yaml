@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "cartord.minio.fullname" . }}
+  labels:
+    {{- include "cartord.minio.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: api
+      port: 9000
+      targetPort: api
+    - name: console
+      port: 9001
+      targetPort: console
+  selector:
+    {{- include "cartord.minio.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server

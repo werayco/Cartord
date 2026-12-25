@@ -1,0 +1,3 @@
+# Enable local object storage explicitly with values-local.yaml.
+minio:
+  enabled: false

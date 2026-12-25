@@ -1,0 +1,31 @@
+fullnameOverride: ""
+image:
+  repository: bitnamilegacy/minio
+  tag: "2025.7.23-debian-12-r5"
+  pullPolicy: IfNotPresent
+clientImage:
+  repository: bitnamilegacy/minio-client
+  tag: "2025.7.21-debian-12-r3"
+  pullPolicy: IfNotPresent
+auth:
+  existingSecret: ""
+  rootUser: cartord
+  rootPassword: cartord-local-password
+persistence:
+  size: 5Gi
+  storageClass: ""
+volumePermissions:
+  enabled: false
+service:
+  type: ClusterIP
+corsOrigins: "http://localhost:8081,http://127.0.0.1:8081,http://localhost:5173,http://127.0.0.1:5173"
+bucket:
+  name: product-images
+  publicRead: true
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

@@ -1,0 +1,48 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "cartord.minio.fullname" . | trunc 43 | trimSuffix "-" }}-bucket-{{ .Release.Revision }}
+  labels:
+    {{- include "cartord.minio.labels" . | nindent 4 }}
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        {{- include "cartord.minio.labels" . | nindent 8 }}
+        app.kubernetes.io/component: bucket-init
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      containers:
+        - name: create-bucket
+          image: "{{ .Values.clientImage.repository }}:{{ .Values.clientImage.tag }}"
+          imagePullPolicy: {{ .Values.clientImage.pullPolicy }}
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              attempt=0
+              until mc --config-dir /tmp/mc alias set local "$MINIO_ENDPOINT" "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY"; do
+                attempt=$((attempt + 1))
+                [ "$attempt" -lt 60 ] || exit 1
+                sleep 2
+              done
+              mc --config-dir /tmp/mc mb --ignore-existing "local/$MINIO_BUCKET"
+              mc --config-dir /tmp/mc anonymous set {{ ternary "download" "none" .Values.bucket.publicRead }} "local/$MINIO_BUCKET"
+          env:
+            - name: MINIO_ENDPOINT
+              value: "http://{{ include "cartord.minio.fullname" . }}:9000"
+            - name: MINIO_BUCKET
+              value: {{ .Values.bucket.name | quote }}
+          envFrom:
+            - secretRef:
+                name: {{ include "cartord.minio.secret" . }}
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi

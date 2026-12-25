@@ -115,6 +115,9 @@ async def login_or_create(
         user.is_verified = True
     await db.flush()
     if created:
+        if role == "buyer":
+            from app.models.user_preferences import UserPreferences
+            db.add(UserPreferences(user_id=user.id))
         db.add(
             OutboxEvent(
                 event_type=f"{role}.registered",

@@ -91,3 +91,8 @@ dependencies:
   - name: debezium-connect
     version: "0.1.0"
     repository: "file://charts/debezium-connect"
+
+  - name: minio
+    version: "0.1.0"
+    repository: "file://charts/minio"
+    condition: minio.enabled
