@@ -9,3 +9,4 @@ services/ai_service/.cache/
 shared/cartord-secret.json
 inventory-s3-policy.json
 restore-monitoring.ps1
+restore-monitoring.ps1
