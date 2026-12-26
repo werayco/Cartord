@@ -9,7 +9,7 @@ It covers:
 3. Container images in ECR
 4. S3 for product images (the chart does not deploy MinIO)
 5. Secrets Manager + External Secrets Operator
-6. Public URLs, Ingress, and the `values-eks.yaml` overlay
+6. Public URLs, Ingress, and the `value-prod.yaml` overlay
 7. Helm install
 8. Seed, Kafka topics, and Debezium
 9. DNS and TLS
@@ -490,9 +490,9 @@ Secrets Manager costs roughly $0.40 per secret per month plus API calls (check c
 
 ---
 
-## 6. Public URLs, Ingress, and the `values-eks.yaml` overlay
+## 6. Public URLs, Ingress, and the `value-prod.yaml` overlay
 
-Create `k8s/values-eks.yaml`. Subchart values are keyed by the subchart name from `k8s/Chart.yaml`.
+Create `k8s/value-prod.yaml`. Subchart values are keyed by the subchart name from `k8s/Chart.yaml`.
 
 ```yaml
 # ---- images (repeat the block for every app) ----
@@ -674,10 +674,10 @@ helm upgrade --install cartord ./k8s \
   --namespace cartord \
   --create-namespace \
   -f ./k8s/values.yaml \
-  -f ./k8s/values-eks.yaml
+  -f ./k8s/value-prod.yaml
 ```
 
-`make k8s` only passes `values.yaml`, so use the command above (or add `-f ./k8s/values-eks.yaml` to the Makefile target).
+`make k8s` only passes `values.yaml`, so use the command above (or add `-f ./k8s/value-prod.yaml` to the Makefile target).
 
 Watch the rollout:
 
@@ -739,7 +739,7 @@ curl http://localhost:8083/connectors
 ## 9. DNS and TLS
 
 1. Request an ACM certificate in the **same region as the ALB** covering `shop.example.com` and `*.api.example.com`, and validate it through DNS.
-2. Put its ARN in `values-eks.yaml` (`certificate-arn`) and re-run the Helm upgrade.
+2. Put its ARN in `value-prod.yaml` (`certificate-arn`) and re-run the Helm upgrade.
 3. Find the ALB hostname: `kubectl get ingress -n cartord`.
 4. Create Route 53 alias records (or CNAMEs) for `shop.example.com` and each `*.api.example.com` host pointing at that ALB.
 5. Confirm HTTPS on the frontend and `wss://` on the AI host.
@@ -778,7 +778,7 @@ Observability (if enabled in values):
 | Grafana | `kubectl port-forward svc/grafana 3000:80 -n cartord` |
 | Prometheus | `kubectl port-forward svc/prometheus 9090:80 -n cartord` |
 | Jaeger | port-forward the `jaeger` query service |
-| GlitchTip | port-forward (Ingress is disabled in `values-eks.yaml`) |
+| GlitchTip | port-forward (Ingress is disabled in `value-prod.yaml`) |
 
 Prometheus and Grafana storage is disabled and Jaeger uses in-memory storage in the default values, so their data is lost when those pods restart.
 
@@ -808,8 +808,8 @@ Prometheus and Grafana storage is disabled and Jaeger uses in-memory storage in 
 ### Upgrade
 
 ```bash
-# Build and push new images with a new tag, update the tag in values-eks.yaml, then:
-helm upgrade cartord ./k8s -n cartord -f ./k8s/values.yaml -f ./k8s/values-eks.yaml
+# Build and push new images with a new tag, update the tag in value-prod.yaml, then:
+helm upgrade cartord ./k8s -n cartord -f ./k8s/values.yaml -f ./k8s/value-prod.yaml
 kubectl rollout status deployment/frontend-service -n cartord
 ```
 
@@ -876,7 +876,7 @@ kubectl wait --for=condition=Ready externalsecret/cartord-secrets -n cartord --t
 # Install
 helm dependency update ./k8s
 helm upgrade --install cartord ./k8s -n cartord --create-namespace \
-  -f ./k8s/values.yaml -f ./k8s/values-eks.yaml
+  -f ./k8s/values.yaml -f ./k8s/value-prod.yaml
 
 # Post-install (see section 8 for the ECR image substitution)
 kubectl create -f k8s/jobs/seed-and-topics.yaml

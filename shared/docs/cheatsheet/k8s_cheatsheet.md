@@ -323,22 +323,22 @@ Render without touching the cluster (always do this before an upgrade). Count li
 
 ```powershell
 cd C:\Users\Ray\Documents\cartord
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml | findstr /c:"certificate-arn"
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml | findstr /n "PGDATA"
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml | findstr /n /c:"kind: Ingress"
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml | findstr /c:"certificate-arn"
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml | findstr /n "PGDATA"
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml | findstr /n /c:"kind: Ingress"
 ```
 
 Check which images the render would use (should show the pinned SHA, not `latest`):
 
 ```powershell
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml | findstr /c:"image: \"werayco"
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml | findstr /c:"image: \"werayco"
 ```
 
-Deploy or update. **Always pass all three values files, in this order.** Leaving out `values-monitoring.yaml` removes the monitoring pods:
+Deploy or update. **Pass only `k8s/value-prod.yaml` for production.** It includes the base, EKS, and monitoring settings:
 
 ```powershell
-helm upgrade --install cartord ./k8s -n cartord --create-namespace -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml
+helm upgrade --install cartord ./k8s -n cartord --create-namespace -f k8s/value-prod.yaml
 ```
 
 Release status, revision numbers and version:
@@ -496,9 +496,9 @@ What is tracked, and what a committed file really contains (checks what ArgoCD w
 
 ```powershell
 git ls-files k8s/charts
-git ls-files k8s/values-eks.yaml k8s/values-dev.yaml
+git ls-files k8s/value-prod.yaml k8s/values-dev.yaml
 git --no-pager ls-files k8s/charts | findstr tgz
-git --no-pager show HEAD:k8s/values-eks.yaml | findstr /n "certificate-arn wss://"
+git --no-pager show HEAD:k8s/value-prod.yaml | findstr /n "certificate-arn wss://"
 ```
 
 Commit one file only. **Never `git add .`** when unrelated files are modified:
@@ -585,7 +585,7 @@ curl.exe -i https://ai.devrayco.name.ng/api/v1/health
 ipconfig /flushdns
 dir cartord-secret.json
 del cartord-secret.json
-copy "C:\Users\Ray\Downloads\values-eks.yaml" "C:\Users\Ray\Documents\cartord\k8s\values-eks.yaml"
+copy "C:\Users\Ray\Downloads\value-prod.yaml" "C:\Users\Ray\Documents\cartord\k8s\value-prod.yaml"
 cd C:\Users\Ray\Documents\cartord
 ```
 
@@ -624,7 +624,7 @@ Still billing at zero nodes: the EKS control plane, the ALB, about 64 GiB of EBS
 
 ### Roll out an image change through ArgoCD
 
-1. Edit `k8s/values-eks.yaml` (the `image.tag` values).
+1. Edit `k8s/value-prod.yaml` (the `image.tag` values).
 2. Render and check the image lines (section 5).
 3. Commit only that file and push (section 8). Automated sync deploys within minutes.
 4. Watch it: `kubectl get pods -n cartord -w` and `kubectl get application -n argocd`.
@@ -640,6 +640,6 @@ Still billing at zero nodes: the EKS control plane, the ALB, about 64 GiB of EBS
 | `git add .` or `git commit -a` | Sweeps in dozens of unrelated modified files and any stray secrets |
 | `kubectl create -f k8s/jobs/debezium-register.yaml` (again) | Connectors already exist in Kafka's topics. Re-running can create duplicates or errors |
 | `aws ec2 terminate-instances` while `desiredSize` is above 0 | The node group simply replaces the instance |
-| `helm upgrade` with fewer than all three `-f` files | Removes the monitoring pods or reverts the HTTPS settings |
+| `helm upgrade` without `-f k8s/value-prod.yaml` | Removes the monitoring pods or reverts the HTTPS settings |
 | `helm upgrade` right after a scale-up, before the webhook has endpoints | Fails, because every new Service is rejected |
 | Pasting `argocd-initial-admin-secret` output, `cartord-secret.json` contents or access keys into any chat or file | They are credentials |

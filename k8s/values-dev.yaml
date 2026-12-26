@@ -1,51 +1,180 @@
-redis:
+auth-service:
+  extraEnv:
+  - name: MINIO_ENDPOINT
+    value: http://minio:9000
+  - name: MINIO_PRESIGN_ENDPOINT
+    value: http://localhost:9100
+  - name: MINIO_PUBLIC_ENDPOINT
+    value: http://localhost:9100
+  - name: MINIO_BUCKET
+    value: product-images
+  - name: MINIO_ACCESS_KEY
+    valueFrom:
+      secretKeyRef:
+        key: MINIO_ACCESS_KEY
+        name: minio-credentials
+  - name: MINIO_SECRET_KEY
+    valueFrom:
+      secretKeyRef:
+        key: MINIO_SECRET_KEY
+        name: minio-credentials
+elasticsearch:
+  clusterHealthCheckParams: wait_for_status=yellow&timeout=1s
+  createCert: false
   enabled: true
-  architecture: standalone
-  auth:
+  esConfig:
+    elasticsearch.yml: |
+      xpack.security.enabled: false
+  extraEnvs:
+  - name: ELASTIC_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        key: ELASTICSEARCH_PASSWORD
+        name: cartord-secrets
+  minimumMasterNodes: 1
+  protocol: http
+  replicas: 1
+  secret:
     enabled: false
-  global:
-    imageRegistry: docker.io/bitnamilegacy
-  image:
-    repository: redis
-  volumePermissions:
-    enabled: true
-    image:
-      registry: docker.io/bitnamilegacy
-      repository: os-shell
-
-kafka:
+glitchtip:
   enabled: true
-  global:
-    imageRegistry: docker.io/bitnamilegacy
-  image:
-    repository: kafka
-  volumePermissions:
+  glitchtip:
+    database:
+      existingSecret: cartord-secrets
+      existingSecretKey: DATABASE_URL
+    domain: https://errors.devrayco.name.ng
+    existingSecret: cartord-secrets
+    existingSecretKey: SECRET_KEY
+  ingress:
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+      traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+      traefik.ingress.kubernetes.io/router.tls: "true"
+    className: traefik
     enabled: true
-    image:
-      registry: docker.io/bitnamilegacy
-      repository: os-shell
-  kraft:
-    clusterId: "5L6g3nShT-eMCtK--X86sw"
+    hosts:
+    - host: errors.devrayco.name.ng
+      paths:
+      - path: /
+        pathType: Prefix
+    tls:
+    - hosts:
+      - errors.devrayco.name.ng
+      secretName: glitchtip-tls-secret
+  postgresql:
+    enabled: false
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 250m
+      memory: 512Mi
+  valkey:
+    dataStorage:
+      enabled: false
+    enabled: true
+    livenessProbe:
+      failureThreshold: 6
+      timeoutSeconds: 5
+    resources:
+      limits:
+        cpu: 250m
+        memory: 256Mi
+      requests:
+        cpu: 50m
+        memory: 64Mi
+    startupProbe:
+      failureThreshold: 30
+      timeoutSeconds: 5
+grafana:
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+      - access: proxy
+        isDefault: true
+        name: Prometheus
+        type: prometheus
+        url: http://prometheus:80
+  enabled: true
+  fullnameOverride: grafana
+  persistence:
+    enabled: false
+inventory-service:
+  extraEnv:
+  - name: PRODUCT_IMAGE_S3_BUCKET
+    value: ""
+  - name: MINIO_ACCESS_KEY
+    valueFrom:
+      secretKeyRef:
+        key: MINIO_ACCESS_KEY
+        name: minio-credentials
+  - name: MINIO_SECRET_KEY
+    valueFrom:
+      secretKeyRef:
+        key: MINIO_SECRET_KEY
+        name: minio-credentials
+  productImages:
+    bucket: product-images
+    corsOrigins: http://localhost:8081,http://127.0.0.1:8081,http://localhost:5173,http://127.0.0.1:5173
+    endpoint: http://minio:9000
+    publicEndpoint: http://localhost:9100
+    s3Bucket: ""
+jaeger:
+  agent:
+    enabled: false
+  allInOne:
+    enabled: true
+    replicas: 1
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+  collector:
+    enabled: false
+  enabled: true
+  fullnameOverride: jaeger
+  provisionDataStore:
+    cassandra: false
+    elasticsearch: false
+    kafka: false
+  query:
+    enabled: false
+  storage:
+    type: memory
+kafka:
   controller:
-    replicaCount: 1
-    resourcesPreset: medium
     extraConfig: |
       offsets.topic.replication.factor=1
       transaction.state.log.replication.factor=1
       transaction.state.log.min.isr=1
       default.replication.factor=1
-    startupProbe:
-      enabled: true
-      initialDelaySeconds: 30
-      periodSeconds: 10
-      failureThreshold: 30
     livenessProbe:
+      failureThreshold: 6
       initialDelaySeconds: 60
       timeoutSeconds: 10
-      failureThreshold: 6
     readinessProbe:
       initialDelaySeconds: 30
       timeoutSeconds: 10
+    replicaCount: 1
+    resourcesPreset: medium
+    startupProbe:
+      enabled: true
+      failureThreshold: 30
+      initialDelaySeconds: 30
+      periodSeconds: 10
+  enabled: true
+  global:
+    imageRegistry: docker.io/bitnamilegacy
+  image:
+    repository: kafka
+  kraft:
+    clusterId: 5L6g3nShT-eMCtK--X86sw
   listeners:
     client:
       protocol: PLAINTEXT
@@ -53,154 +182,23 @@ kafka:
       protocol: PLAINTEXT
     interbroker:
       protocol: PLAINTEXT
-
-elasticsearch:
-  enabled: true
-  replicas: 1
-  minimumMasterNodes: 1
-  protocol: http
-  createCert: false
-  clusterHealthCheckParams: "wait_for_status=yellow&timeout=1s"
-  esConfig:
-    elasticsearch.yml: |
-      xpack.security.enabled: false
-  secret:
-    enabled: false
-  extraEnvs:
-    - name: ELASTIC_PASSWORD
-      valueFrom:
-        secretKeyRef:
-          name: cartord-secrets
-          key: ELASTICSEARCH_PASSWORD
-          
-glitchtip:
-  enabled: true
-  glitchtip:
-    existingSecret: cartord-secrets
-    existingSecretKey: SECRET_KEY
-    domain: "https://errors.devrayco.name.ng"
-    database:
-      existingSecret: cartord-secrets
-      existingSecretKey: DATABASE_URL
-  replicaCount: 1
-  resources:
-    requests:
-      cpu: 250m
-      memory: 512Mi
-    limits:
-      cpu: 1000m
-      memory: 1Gi
-  ingress:
+  volumePermissions:
     enabled: true
-    className: traefik
-    annotations:
-      cert-manager.io/cluster-issuer: "letsencrypt-prod"
-      traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-      traefik.ingress.kubernetes.io/router.tls: "true"
-    hosts:
-      - host: errors.devrayco.name.ng
-        paths:
-          - path: /
-            pathType: Prefix
-    tls:
-      - secretName: glitchtip-tls-secret
-        hosts:
-          - errors.devrayco.name.ng
-  postgresql:
-    enabled: false
-  valkey:
-    enabled: true
-    dataStorage:
-      enabled: false
-    startupProbe:
-      timeoutSeconds: 5
-      failureThreshold: 30
-    livenessProbe:
-      timeoutSeconds: 5
-      failureThreshold: 6
-    resources:
-      requests:
-        cpu: 50m
-        memory: 64Mi
-      limits:
-        cpu: 250m
-        memory: 256Mi
-
-jaeger:
+    image:
+      registry: docker.io/bitnamilegacy
+      repository: os-shell
+minio:
   enabled: true
-  fullnameOverride: jaeger
-  provisionDataStore:
-    cassandra: false
-    elasticsearch: false
-    kafka: false
-  storage:
-    type: memory
-  allInOne:
+  fullnameOverride: minio
+  volumePermissions:
     enabled: true
-    replicas: 1
-    resources:
-      requests:
-        cpu: 100m
-        memory: 256Mi
-      limits:
-        cpu: 500m
-        memory: 512Mi
-  agent:
-    enabled: false
-  collector:
-    enabled: false
-  query:
-    enabled: false
-
 opentelemetry-operator:
-  enabled: true
   admissionWebhooks:
     certManager:
       enabled: false
-
-otel-collector:
   enabled: true
-  fullnameOverride: otel-collector
-  mode: deployment
-  image:
-    repository: otel/opentelemetry-collector-contrib
-  ports:
-    otlp:
-      hostPort: null
-    otlp-http:
-      hostPort: null
-    jaeger-compact:
-      enabled: false
-    jaeger-thrift:
-      enabled: false
-    jaeger-thrift-http:
-      enabled: false
-    jaeger-grpc:
-      enabled: false
-    zipkin:
-      enabled: false
-    prometheus:
-      enabled: true
-      containerPort: 8889
-      servicePort: 8889
-      protocol: TCP
+otel-collector:
   config:
-    extensions:
-      health_check:
-        endpoint: ${env:MY_POD_IP}:13133
-    receivers:
-      otlp:
-        protocols:
-          grpc: {}
-          http: {}
-    processors:
-      batch:
-        timeout: 1s
-        send_batch_size: 1024
-      memory_limiter:
-        check_interval: 1s
-        limit_percentage: 80
-        spike_limit_percentage: 25
     exporters:
       otlp/jaeger:
         endpoint: jaeger-collector:4317
@@ -208,33 +206,69 @@ otel-collector:
           insecure: true
       prometheus:
         endpoint: 0.0.0.0:8889
+    extensions:
+      health_check:
+        endpoint: ${env:MY_POD_IP}:13133
+    processors:
+      batch:
+        send_batch_size: 1024
+        timeout: 1s
+      memory_limiter:
+        check_interval: 1s
+        limit_percentage: 80
+        spike_limit_percentage: 25
+    receivers:
+      otlp:
+        protocols:
+          grpc: {}
+          http: {}
     service:
       extensions:
-        - health_check
+      - health_check
       pipelines:
-        traces:
-          receivers:
-            - otlp
-          processors:
-            - memory_limiter
-            - batch
-          exporters:
-            - otlp/jaeger
         metrics:
-          receivers:
-            - otlp
-          processors:
-            - memory_limiter
-            - batch
           exporters:
-            - prometheus
-
+          - prometheus
+          processors:
+          - memory_limiter
+          - batch
+          receivers:
+          - otlp
+        traces:
+          exporters:
+          - otlp/jaeger
+          processors:
+          - memory_limiter
+          - batch
+          receivers:
+          - otlp
+  enabled: true
+  fullnameOverride: otel-collector
+  image:
+    repository: otel/opentelemetry-collector-contrib
+  mode: deployment
+  ports:
+    jaeger-compact:
+      enabled: false
+    jaeger-grpc:
+      enabled: false
+    jaeger-thrift:
+      enabled: false
+    jaeger-thrift-http:
+      enabled: false
+    otlp:
+      hostPort: null
+    otlp-http:
+      hostPort: null
+    prometheus:
+      containerPort: 8889
+      enabled: true
+      protocol: TCP
+      servicePort: 8889
+    zipkin:
+      enabled: false
 prometheus:
   enabled: true
-  server:
-    fullnameOverride: prometheus
-    persistentVolume:
-      enabled: false
   extraScrapeConfigs: |
     - job_name: "ai_service"
       metrics_path: /api/v1/metrics
@@ -267,18 +301,21 @@ prometheus:
     - job_name: "otel_collector"
       static_configs:
         - targets: ["otel-collector:8889"]
-
-grafana:
-  enabled: true
-  fullnameOverride: grafana
-  persistence:
+  server:
+    fullnameOverride: prometheus
+    persistentVolume:
+      enabled: false
+redis:
+  architecture: standalone
+  auth:
     enabled: false
-  datasources:
-    datasources.yaml:
-      apiVersion: 1
-      datasources:
-        - name: Prometheus
-          type: prometheus
-          access: proxy
-          url: http://prometheus:80
-          isDefault: true
+  enabled: true
+  global:
+    imageRegistry: docker.io/bitnamilegacy
+  image:
+    repository: redis
+  volumePermissions:
+    enabled: true
+    image:
+      registry: docker.io/bitnamilegacy
+      repository: os-shell

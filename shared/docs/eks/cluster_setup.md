@@ -438,9 +438,8 @@ The `k8s/` folder is a Helm umbrella chart. Layered values files, in this order:
 
 | File | Purpose |
 | --- | --- |
-| `values-dev.yaml` | The real base values |
-| `values-eks.yaml` | EKS overlay: ALB Ingresses, HTTPS annotations, frontend URLs, Kafka and Elasticsearch resource sizes, monitoring disabled |
-| `values-monitoring.yaml` | Re-enables Prometheus, Grafana, Jaeger and otel-collector and pins them to the monitoring node |
+| `values-dev.yaml` | Development configuration, including local MinIO |
+| `value-prod.yaml` | Complete production configuration: EKS, S3, ALB ingress, and monitoring node settings |
 
 The release name must be `cartord`, because in-cluster hostnames (for example `cartord-kafka:9092`, `cartord-postgres:5432`, `cartord-redis-master:6379`) depend on it.
 
@@ -450,8 +449,8 @@ Render first, then deploy:
 
 ```
 cd C:\Users\Ray\Documents\cartord
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml
-helm upgrade --install cartord ./k8s -n cartord --create-namespace -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml
+helm upgrade --install cartord ./k8s -n cartord --create-namespace -f k8s/value-prod.yaml
 ```
 
 Then run the two one-off jobs. They sit outside the chart and ArgoCD does not manage them:
@@ -481,7 +480,7 @@ Each should report `"state":"RUNNING"` for the connector and its task.
 
 Prometheus, Grafana, Jaeger (all-in-one), otel-collector and kube-state-metrics each carry `nodeSelector: workload: monitoring` plus a toleration for the `workload=monitoring:NoSchedule` taint. The node-exporter DaemonSet tolerates all taints, so it runs on all four nodes, which is intended.
 
-Always pass **all three** values files on every upgrade. `values-eks.yaml` alone disables the monitoring components.
+Pass **only `k8s/value-prod.yaml`** on production upgrades; it includes the base, EKS, and monitoring settings.
 
 Nothing in monitoring is public. Reach it through tunnels:
 
@@ -490,7 +489,7 @@ kubectl port-forward svc/grafana 3000:80 -n cartord
 kubectl port-forward svc/prometheus 9090:80 -n cartord
 ```
 
-Grafana's admin credentials come from `cartord-secrets` (`GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`) through `grafana.admin.existingSecret` in `values-monitoring.yaml`. The earlier setup let Helm generate a random password on every render, which showed up as a permanent diff once ArgoCD was in place.
+Grafana's admin credentials come from `cartord-secrets` (`GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`) through `grafana.admin.existingSecret` in `value-prod.yaml`. The earlier setup let Helm generate a random password on every render, which showed up as a permanent diff once ArgoCD was in place.
 
 ## 14. The shared ALB, DNS and HTTPS
 
@@ -500,7 +499,7 @@ The first design used Traefik with Let's Encrypt behind an NLB. It was dropped i
 
 ### How the ALB is configured
 
-We never create the ALB by hand. The load balancer controller builds and updates it from annotations on the 8 Ingresses in `values-eks.yaml`. Every Ingress carries the same annotations, because they share one ALB through the `cartord` group and differing values could conflict.
+We never create the ALB by hand. The load balancer controller builds and updates it from annotations on the 8 Ingresses in `value-prod.yaml`. Every Ingress carries the same annotations, because they share one ALB through the `cartord` group and differing values could conflict.
 
 | Annotation | What it does |
 | --- | --- |
@@ -556,13 +555,13 @@ If a lookup fails, use `nslookup HOST 8.8.8.8` or run `ipconfig /flushdns`. A ho
 
 ### Switch HTTPS on
 
-In `values-eks.yaml`, every Ingress gets the three HTTPS annotations from the table above. In the same change, the frontend URLs flip from `http://` to `https://` and `ws://` to `wss://`, because once port 80 redirects, an `http://` call from an HTTPS page would be blocked by the browser.
+In `value-prod.yaml`, every Ingress gets the three HTTPS annotations from the table above. In the same change, the frontend URLs flip from `http://` to `https://` and `ws://` to `wss://`, because once port 80 redirects, an `http://` call from an HTTPS page would be blocked by the browser.
 
 Before any `helm` command after a scale-up, check the webhook has endpoints (section 10). Then render, check, and upgrade:
 
 ```
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml | findstr /c:"certificate-arn"
-helm upgrade --install cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml | findstr /c:"certificate-arn"
+helm upgrade --install cartord ./k8s -n cartord -f k8s/value-prod.yaml
 helm list -n cartord
 ```
 
@@ -597,8 +596,8 @@ ArgoCD makes Git the source of truth: it watches a branch and makes the cluster 
 ```
 git clone --branch main --single-branch https://github.com/werayco/Cartord.git C:\Users\Ray\cartord-clone-test
 cd C:\Users\Ray\cartord-clone-test
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml | findstr /n "PGDATA"
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml | findstr /n /c:"kind: Ingress"
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml | findstr /n "PGDATA"
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml | findstr /n /c:"kind: Ingress"
 git ls-files k8s/Chart.lock
 kubectl top nodes
 ```
@@ -655,7 +654,7 @@ kubectl get application cartord -n argocd -o jsonpath="{.spec.source.targetRevis
 
 The two jobs stay outside ArgoCD. The ESO manifests could later be adopted by a second Application.
 
-**Image tags.** The charts default to `tag: "latest"`, which never changes in Git, so ArgoCD would not see a new image. Pinning each service to the CI commit SHA (`image.tag: GIT_SHA` under the 8 services in `values-eks.yaml`) makes an image change a visible Git diff and gives a rollback button. Check the tag exists first (`200` yes, `404` no):
+**Image tags.** The charts default to `tag: "latest"`, which never changes in Git, so ArgoCD would not see a new image. Pinning each service to the CI commit SHA (`image.tag: GIT_SHA` under the 8 services in `value-prod.yaml`) makes an image change a visible Git diff and gives a rollback button. Check the tag exists first (`200` yes, `404` no):
 
 ```
 curl.exe -s -o NUL -w "%{http_code}\n" https://hub.docker.com/v2/repositories/werayco/auth-service/tags/GIT_SHA
@@ -664,8 +663,8 @@ curl.exe -s -o NUL -w "%{http_code}\n" https://hub.docker.com/v2/repositories/we
 Render and check the image lines, then commit only that file. Because auto-sync is on, the push rolls all 8 services within minutes:
 
 ```
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml | findstr /c:"image: \"werayco"
-git add k8s/values-eks.yaml
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml | findstr /c:"image: \"werayco"
+git add k8s/value-prod.yaml
 git commit -m "pin service images to ci commit sha"
 git push
 kubectl get pods -n cartord -w
@@ -917,7 +916,7 @@ With a Pod Identity association present, the SDK uses it and does not fall back 
 - CI is green on the latest `main` commit, and 8 of 9 images were confirmed to have a SHA-tagged copy on Docker Hub.
 
 **Open**
-1. **Pin image tags** (section 15). A `values-eks.yaml` with `image.tag` pins for the 8 services was generated but not yet rendered locally or committed. Pushing it rolls all 8 services.
+1. **Pin image tags** (section 15). A `value-prod.yaml` with `image.tag` pins for the 8 services was generated but not yet rendered locally or committed. Pushing it rolls all 8 services.
 2. **`cartord-init` SHA tag** returned no result in the Docker Hub check. Re-check before the seed job is used again.
 3. **Verify the ALB with `aws elbv2`** (section 14). The curl tests imply the listeners work, but they were not inspected directly. Test the other 7 hostnames by name, and the AI websocket in a browser.
 4. **Ingress for Grafana, Prometheus and Jaeger.** Not decided. Prometheus and Jaeger have no login. Recommended: expose Grafana only, add the other two as data sources, and keep them on `kubectl port-forward`. Do it as its own commit, separate from the image pin.
