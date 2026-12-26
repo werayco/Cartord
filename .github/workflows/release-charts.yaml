@@ -1,10 +1,12 @@
 name: Release Helm Charts
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
       - "k8s/**"
+      - ".github/workflows/release-charts.yaml"
 
 permissions:
   contents: write
@@ -36,20 +38,18 @@ jobs:
         env:
           CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
 
-      - name: Package umbrella chart with dependencies
+      - name: Stage umbrella chart with dependencies
         run: |
           mkdir -p .cr-umbrella/cartord-k8s
           cp -r k8s/. .cr-umbrella/cartord-k8s/
           helm dependency update .cr-umbrella/cartord-k8s
-          # Keep only the umbrella package for the next release step.
-          rm -rf .cr-release-packages
-          mkdir -p .cr-release-packages
-          helm package .cr-umbrella/cartord-k8s --destination .cr-release-packages
+          # Let chart-releaser see the new files (staged only, never committed).
+          git add -f .cr-umbrella
 
       - name: Release umbrella chart
         uses: helm/chart-releaser-action@cae68fefc6b5f367a0275617c9f83181ba54714f # v1.7.0
         with:
-          skip_packaging: true
+          charts_dir: .cr-umbrella
           skip_existing: true
         env:
           CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
