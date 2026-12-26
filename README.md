@@ -47,6 +47,7 @@ An event-driven e-commerce ordering platform demonstrating resilient microservic
 | **Order Service**        | `9004` | Order lifecycle, stock reservation orchestration, idempotent placement |
 | **Payment Service**      | `9005` | Buyer/seller wallets, order payments, OTP-verified wallet-to-wallet transfers |
 | **Search Service**       | `9007` | Read-optimized product search (Elasticsearch) |
+| **Frontend Service**     | `8081` | React + Vite + TypeScript + Tailwind CSS web UI for buyers, sellers, and AI chat |
 
 ## Architecture & Stack
 
@@ -272,6 +273,7 @@ flowchart LR
 
 | UI        | URL                      |
 | --------- | ------------------------ |
+| Frontend  | `http://localhost:8081`  |
 | Kafka UI  | `http://localhost:8090`  |
 | Grafana   | `http://localhost:3000`  |
 | Jaeger    | `http://localhost:16686` |
@@ -378,6 +380,7 @@ Inspect Job output with `kubectl logs -n cartord job/<generated-job-name>`.
 | `order-service`        | `http://order-service:9004`        |
 | `payment-service`      | `http://payment-service:9005`      |
 | `search-service`       | `http://search-service:9007`       |
+| `frontend-service`     | `http://frontend-service` (port 80) |
 | Grafana / Prometheus   | `http://grafana` / `http://prometheus` |
 | Jaeger UI              | `http://jaeger-query:16686`        |
 | GlitchTip              | `https://errors.devrayco.name.ng`  |
