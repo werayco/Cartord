@@ -22,6 +22,89 @@ entries:
     urls:
     - https://github.com/werayco/Cartord/releases/download/auth-service-0.1.0/auth-service-0.1.0.tgz
     version: 0.1.0
+  cartord-k8s:
+  - apiVersion: v2
+    appVersion: 1.0.0
+    created: "2026-12-26T14:52:41.512431235Z"
+    dependencies:
+    - name: ai-service
+      repository: file://charts/ai-service
+      version: 0.1.0
+    - name: auth-service
+      repository: file://charts/auth-service
+      version: 0.1.0
+    - name: inventory-service
+      repository: file://charts/inventory-service
+      version: 0.1.0
+    - name: notification-service
+      repository: file://charts/notification-service
+      version: 0.1.0
+    - name: order-service
+      repository: file://charts/order-service
+      version: 0.1.0
+    - name: payment-service
+      repository: file://charts/payment-service
+      version: 0.1.0
+    - name: search-service
+      repository: file://charts/search-service
+      version: 0.1.0
+    - name: frontend-service
+      repository: file://charts/frontend-service
+      version: 0.1.0
+    - name: postgres
+      repository: file://charts/postgres
+      version: 0.1.0
+    - condition: redis.enabled
+      name: redis
+      repository: oci://registry-1.docker.io/bitnamicharts
+      version: 18.x.x
+    - condition: kafka.enabled
+      name: kafka
+      repository: oci://registry-1.docker.io/bitnamicharts
+      version: 26.x.x
+    - condition: elasticsearch.enabled
+      name: elasticsearch
+      repository: https://helm.elastic.co
+      version: 8.5.1
+    - condition: glitchtip.enabled
+      name: glitchtip
+      repository: https://gitlab.com/api/v4/projects/16325141/packages/helm/stable
+      version: 9.0.1
+    - condition: jaeger.enabled
+      name: jaeger
+      repository: https://jaegertracing.github.io/helm-charts
+      version: 3.4.0
+    - condition: opentelemetry-operator.enabled
+      name: opentelemetry-operator
+      repository: https://open-telemetry.github.io/opentelemetry-helm-charts
+      version: 0.124.1
+    - alias: otel-collector
+      condition: otel-collector.enabled
+      name: opentelemetry-collector
+      repository: https://open-telemetry.github.io/opentelemetry-helm-charts
+      version: 0.175.0
+    - condition: prometheus.enabled
+      name: prometheus
+      repository: https://prometheus-community.github.io/helm-charts
+      version: 29.35.0
+    - condition: grafana.enabled
+      name: grafana
+      repository: https://grafana-community.github.io/helm-charts
+      version: 13.2.7
+    - name: debezium-connect
+      repository: file://charts/debezium-connect
+      version: 0.1.0
+    - condition: minio.enabled
+      name: minio
+      repository: file://charts/minio
+      version: 0.1.0
+    description: CartOrd microservices platform
+    digest: 180c14f046e069b3feaadd306269b9f98e18935515f93cd04fe574a515834f06
+    name: cartord-k8s
+    type: application
+    urls:
+    - https://github.com/werayco/Cartord/releases/download/cartord-k8s-0.1.4/cartord-k8s-0.1.4.tgz
+    version: 0.1.4
   debezium-connect:
   - apiVersion: v2
     created: "2026-12-25T21:25:47.540634668Z"
@@ -118,4 +201,4 @@ entries:
     urls:
     - https://github.com/werayco/Cartord/releases/download/search-service-0.1.0/search-service-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-25T21:25:49.103578761Z"
+generated: "2026-12-26T14:52:41.512439828Z"
