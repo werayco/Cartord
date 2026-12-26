@@ -3,7 +3,7 @@ replicaCount: 1
 image:
   repository: werayco/auth-service
   pullPolicy: Always #IfNotPresent
-  tag: "e07b156bd6534eae9cec7c00958918d8c3b62a03"
+  tag: "51a05f035a93a711af7e5e25cea937dac9cab20a"
 
 imagePullSecrets: []
 nameOverride: ""
