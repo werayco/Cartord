@@ -1,0 +1,566 @@
+# Production configuration: existing EKS, S3, and monitoring settings.
+ai-service:
+  ingress:
+    annotations:
+      alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=300
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/target-type: ip
+    className: alb
+    enabled: true
+    hosts:
+    - host: ai.devrayco.name.ng
+      paths:
+      - path: /
+        pathType: Prefix
+auth-service:
+  env:
+  - name: OTEL_SERVICE_NAME
+    value: auth_service
+  - name: OTEL_EXPORTER_OTLP_ENDPOINT
+    value: http://otel-collector:4317
+  - name: OTEL_EXPORTER_OTLP_PROTOCOL
+    value: grpc
+  - name: SENTRY_DSN
+    valueFrom:
+      secretKeyRef:
+        key: GLITCHTIP_AUTH_DSN
+        name: cartord-secrets
+  - name: PAYMENT_BASE_URL
+    value: http://payment-service:9005/api/v1
+  - name: PROFILE_PICTURE_S3_BUCKET
+    value: cartord-product-images-devrayco
+  - name: PROFILE_PICTURE_S3_REGION
+    value: us-east-1
+  ingress:
+    annotations:
+      alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/target-type: ip
+    className: alb
+    enabled: true
+    hosts:
+    - host: auth.devrayco.name.ng
+      paths:
+      - path: /
+        pathType: Prefix
+  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::310405615855:role/CartordInventoryS3Role
+      eks.amazonaws.com/sts-regional-endpoints: "true"
+    create: true
+    name: auth-service
+elasticsearch:
+  clusterHealthCheckParams: wait_for_status=yellow&timeout=1s
+  createCert: false
+  enabled: true
+  esConfig:
+    elasticsearch.yml: |
+      xpack.security.enabled: false
+  extraEnvs:
+  - name: ELASTIC_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        key: ELASTICSEARCH_PASSWORD
+        name: cartord-secrets
+  minimumMasterNodes: 1
+  protocol: http
+  replicas: 1
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+    requests:
+      cpu: 500m
+      memory: 2Gi
+  secret:
+    enabled: false
+frontend-service:
+  env:
+  - name: VITE_AUTH_SERVICE_URL
+    value: https://auth.devrayco.name.ng
+  - name: VITE_INVENTORY_SERVICE_URL
+    value: https://inventory.devrayco.name.ng
+  - name: VITE_ORDER_SERVICE_URL
+    value: https://order.devrayco.name.ng
+  - name: VITE_PAYMENT_SERVICE_URL
+    value: https://payment.devrayco.name.ng
+  - name: VITE_SEARCH_SERVICE_URL
+    value: https://search.devrayco.name.ng
+  - name: VITE_AI_SERVICE_URL
+    value: https://ai.devrayco.name.ng
+  - name: VITE_AI_WS_URL
+    value: wss://ai.devrayco.name.ng/api/v1/ws/chat
+  - name: VITE_AI_WS_MESSAGE_FIELD
+    value: content
+  - name: VITE_CURRENCY
+    value: NGN
+  ingress:
+    annotations:
+      alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/healthcheck-path: /
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/target-type: ip
+    className: alb
+    enabled: true
+    hosts:
+    - host: cartord.devrayco.name.ng
+      paths:
+      - path: /
+        pathType: Prefix
+glitchtip:
+  enabled: false
+  glitchtip:
+    database:
+      existingSecret: cartord-secrets
+      existingSecretKey: DATABASE_URL
+    domain: https://errors.devrayco.name.ng
+    existingSecret: cartord-secrets
+    existingSecretKey: SECRET_KEY
+  ingress:
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+      traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+      traefik.ingress.kubernetes.io/router.tls: "true"
+    className: traefik
+    enabled: true
+    hosts:
+    - host: errors.devrayco.name.ng
+      paths:
+      - path: /
+        pathType: Prefix
+    tls:
+    - hosts:
+      - errors.devrayco.name.ng
+      secretName: glitchtip-tls-secret
+  postgresql:
+    enabled: false
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 250m
+      memory: 512Mi
+  valkey:
+    dataStorage:
+      enabled: false
+    enabled: true
+    livenessProbe:
+      failureThreshold: 6
+      timeoutSeconds: 5
+    resources:
+      limits:
+        cpu: 250m
+        memory: 256Mi
+      requests:
+        cpu: 50m
+        memory: 64Mi
+    startupProbe:
+      failureThreshold: 30
+      timeoutSeconds: 5
+grafana:
+  admin:
+    existingSecret: cartord-secrets
+    passwordKey: GRAFANA_ADMIN_PASSWORD
+    userKey: GRAFANA_ADMIN_USER
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+      - access: proxy
+        isDefault: true
+        name: Prometheus
+        type: prometheus
+        url: http://prometheus:80
+  deploymentStrategy:
+    type: Recreate
+  enabled: true
+  fullnameOverride: grafana
+  ingress:
+    annotations:
+      alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/healthcheck-path: /api/health
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/target-type: ip
+    enabled: true
+    hosts:
+    - grafana.devrayco.name.ng
+    ingressClassName: alb
+    path: /
+    pathType: Prefix
+  nodeSelector:
+    workload: monitoring
+  persistence:
+    enabled: true
+    size: 2Gi
+  resources:
+    limits:
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+  tolerations:
+  - effect: NoSchedule
+    key: workload
+    operator: Equal
+    value: monitoring
+inventory-service:
+  image:
+    pullPolicy: Always
+  ingress:
+    annotations:
+      alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/target-type: ip
+    className: alb
+    enabled: true
+    hosts:
+    - host: inventory.devrayco.name.ng
+      paths:
+      - path: /
+        pathType: Prefix
+  productImages:
+    s3Bucket: cartord-product-images-devrayco
+    s3Region: us-east-1
+  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::310405615855:role/CartordInventoryS3Role
+      eks.amazonaws.com/sts-regional-endpoints: "true"
+    create: true
+    name: inventory-service
+jaeger:
+  agent:
+    enabled: false
+  allInOne:
+    enabled: true
+    nodeSelector:
+      workload: monitoring
+    replicas: 1
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+    tolerations:
+    - effect: NoSchedule
+      key: workload
+      operator: Equal
+      value: monitoring
+  collector:
+    enabled: false
+  enabled: true
+  fullnameOverride: jaeger
+  provisionDataStore:
+    cassandra: false
+    elasticsearch: false
+    kafka: false
+  query:
+    enabled: false
+  storage:
+    type: memory
+kafka:
+  controller:
+    extraConfig: |
+      offsets.topic.replication.factor=1
+      transaction.state.log.replication.factor=1
+      transaction.state.log.min.isr=1
+      default.replication.factor=1
+    livenessProbe:
+      failureThreshold: 6
+      initialDelaySeconds: 60
+      timeoutSeconds: 10
+    readinessProbe:
+      initialDelaySeconds: 30
+      timeoutSeconds: 10
+    replicaCount: 1
+    resources:
+      limits:
+        cpu: 750m
+        memory: 1536Mi
+      requests:
+        cpu: 250m
+        memory: 1Gi
+    resourcesPreset: medium
+    startupProbe:
+      enabled: true
+      failureThreshold: 30
+      initialDelaySeconds: 30
+      periodSeconds: 10
+  enabled: true
+  global:
+    imageRegistry: docker.io/bitnamilegacy
+  image:
+    repository: kafka
+  kraft:
+    clusterId: 5L6g3nShT-eMCtK--X86sw
+  listeners:
+    client:
+      protocol: PLAINTEXT
+    controller:
+      protocol: PLAINTEXT
+    interbroker:
+      protocol: PLAINTEXT
+  volumePermissions:
+    enabled: true
+    image:
+      registry: docker.io/bitnamilegacy
+      repository: os-shell
+minio:
+  enabled: false
+notification-service:
+  ingress:
+    annotations:
+      alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/target-type: ip
+    className: alb
+    enabled: true
+    hosts:
+    - host: notification.devrayco.name.ng
+      paths:
+      - path: /
+        pathType: Prefix
+opentelemetry-operator:
+  admissionWebhooks:
+    certManager:
+      enabled: false
+  enabled: false
+order-service:
+  ingress:
+    annotations:
+      alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/target-type: ip
+    className: alb
+    enabled: true
+    hosts:
+    - host: order.devrayco.name.ng
+      paths:
+      - path: /
+        pathType: Prefix
+otel-collector:
+  config:
+    exporters:
+      otlp/jaeger:
+        endpoint: jaeger-collector:4317
+        tls:
+          insecure: true
+      prometheus:
+        endpoint: 0.0.0.0:8889
+    extensions:
+      health_check:
+        endpoint: ${env:MY_POD_IP}:13133
+    processors:
+      batch:
+        send_batch_size: 1024
+        timeout: 1s
+      memory_limiter:
+        check_interval: 1s
+        limit_percentage: 80
+        spike_limit_percentage: 25
+    receivers:
+      otlp:
+        protocols:
+          grpc: {}
+          http: {}
+    service:
+      extensions:
+      - health_check
+      pipelines:
+        metrics:
+          exporters:
+          - prometheus
+          processors:
+          - memory_limiter
+          - batch
+          receivers:
+          - otlp
+        traces:
+          exporters:
+          - otlp/jaeger
+          processors:
+          - memory_limiter
+          - batch
+          receivers:
+          - otlp
+  enabled: true
+  fullnameOverride: otel-collector
+  image:
+    repository: otel/opentelemetry-collector-contrib
+  mode: deployment
+  nodeSelector:
+    workload: monitoring
+  ports:
+    jaeger-compact:
+      enabled: false
+    jaeger-grpc:
+      enabled: false
+    jaeger-thrift:
+      enabled: false
+    jaeger-thrift-http:
+      enabled: false
+    otlp:
+      hostPort: null
+    otlp-http:
+      hostPort: null
+    prometheus:
+      containerPort: 8889
+      enabled: true
+      protocol: TCP
+      servicePort: 8889
+    zipkin:
+      enabled: false
+  resources:
+    limits:
+      memory: 256Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+  tolerations:
+  - effect: NoSchedule
+    key: workload
+    operator: Equal
+    value: monitoring
+payment-service:
+  ingress:
+    annotations:
+      alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/target-type: ip
+    className: alb
+    enabled: true
+    hosts:
+    - host: payment.devrayco.name.ng
+      paths:
+      - path: /
+        pathType: Prefix
+prometheus:
+  alertmanager:
+    enabled: false
+  enabled: true
+  extraScrapeConfigs: |
+    - job_name: "ai_service"
+      metrics_path: /api/v1/metrics
+      static_configs:
+        - targets: ["ai-service:9000"]
+    - job_name: "auth_service"
+      metrics_path: /api/v1/metrics
+      static_configs:
+        - targets: ["auth-service:9001"]
+    - job_name: "inventory_service"
+      metrics_path: /api/v1/metrics
+      static_configs:
+        - targets: ["inventory-service:9002"]
+    - job_name: "notification_service"
+      metrics_path: /api/v1/metrics
+      static_configs:
+        - targets: ["notification-service:9003"]
+    - job_name: "order_service"
+      metrics_path: /api/v1/metrics
+      static_configs:
+        - targets: ["order-service:9004"]
+    - job_name: "payment_service"
+      metrics_path: /api/v1/metrics
+      static_configs:
+        - targets: ["payment-service:9005"]
+    - job_name: "search_service"
+      metrics_path: /api/v1/metrics
+      static_configs:
+        - targets: ["search-service:9007"]
+    - job_name: "otel_collector"
+      static_configs:
+        - targets: ["otel-collector:8889"]
+  kube-state-metrics:
+    nodeSelector:
+      workload: monitoring
+    tolerations:
+    - effect: NoSchedule
+      key: workload
+      operator: Equal
+      value: monitoring
+  prometheus-pushgateway:
+    enabled: false
+  server:
+    fullnameOverride: prometheus
+    nodeSelector:
+      workload: monitoring
+    persistentVolume:
+      enabled: true
+      size: 8Gi
+    resources:
+      limits:
+        memory: 1Gi
+      requests:
+        cpu: 200m
+        memory: 512Mi
+    retention: 15d
+    tolerations:
+    - effect: NoSchedule
+      key: workload
+      operator: Equal
+      value: monitoring
+redis:
+  architecture: standalone
+  auth:
+    enabled: false
+  enabled: true
+  global:
+    imageRegistry: docker.io/bitnamilegacy
+  image:
+    repository: redis
+  volumePermissions:
+    enabled: true
+    image:
+      registry: docker.io/bitnamilegacy
+      repository: os-shell
+search-service:
+  ingress:
+    annotations:
+      alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/healthcheck-path: /api/v1/health
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/target-type: ip
+    className: alb
+    enabled: true
+    hosts:
+    - host: search.devrayco.name.ng
+      paths:
+      - path: /
+        pathType: Prefix

@@ -148,9 +148,8 @@ The `k8s/` folder is a Helm umbrella chart. Layered values files, in this order:
 
 | File | Purpose |
 |---|---|
-| `values-dev.yaml` | The real base values |
-| `values-eks.yaml` | EKS overlay: ALB Ingresses, HTTPS annotations, frontend URLs, Kafka and Elasticsearch resource sizes, monitoring disabled |
-| `values-monitoring.yaml` | Re-enables Prometheus, Grafana, Jaeger and otel-collector and pins them to the monitoring node |
+| `values-dev.yaml` | Development configuration, including local MinIO |
+| `value-prod.yaml` | Complete production configuration: EKS, S3, ALB ingress, and monitoring node settings |
 
 The release name must be `cartord`, because in-cluster hostnames (for example `cartord-kafka:9092`, `cartord-postgres:5432`) depend on it.
 
@@ -158,8 +157,8 @@ Render first, then deploy:
 
 ```
 cd C:\Users\Ray\Documents\cartord
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml
-helm upgrade --install cartord ./k8s -n cartord --create-namespace -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml
+helm upgrade --install cartord ./k8s -n cartord --create-namespace -f k8s/value-prod.yaml
 ```
 
 Then run the two one-off jobs. They sit outside the chart and ArgoCD does not manage them:
@@ -184,9 +183,9 @@ Each should report `"state":"RUNNING"` for the connector and its task.
 
 Prometheus, Grafana, Jaeger (all-in-one), otel-collector and kube-state-metrics each carry `nodeSelector: workload: monitoring` plus a toleration for the `workload=monitoring:NoSchedule` taint. The taint keeps application pods off that node. The node-exporter DaemonSet tolerates all taints, so it runs on all four nodes, which is intended.
 
-Always pass **all three** values files on every upgrade. `values-eks.yaml` alone disables the monitoring components.
+Pass **only `k8s/value-prod.yaml`** on production upgrades; it includes the base, EKS, and monitoring settings.
 
-Grafana is exposed at `https://grafana.devrayco.name.ng` through the shared ALB (`grafana:` ingress in `values-eks.yaml`, `healthcheck-path: /api/health`). Prometheus and Jaeger stay private because neither has built-in authentication — reach them through tunnels when needed:
+Grafana is exposed at `https://grafana.devrayco.name.ng` through the shared ALB (`grafana:` ingress in `value-prod.yaml`, `healthcheck-path: /api/health`). Prometheus and Jaeger stay private because neither has built-in authentication — reach them through tunnels when needed:
 
 ```
 kubectl port-forward svc/prometheus 9090:80 -n cartord
@@ -194,7 +193,7 @@ kubectl port-forward svc/jaeger-query 16686:16686 -n cartord
 kubectl get pods -n cartord -o wide
 ```
 
-Grafana's admin credentials come from `cartord-secrets` (`GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`) through `grafana.admin.existingSecret` in `values-monitoring.yaml`. The earlier setup let Helm generate a random password on every render, which showed up as a permanent diff once ArgoCD was in place.
+Grafana's admin credentials come from `cartord-secrets` (`GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`) through `grafana.admin.existingSecret` in `value-prod.yaml`. The earlier setup let Helm generate a random password on every render, which showed up as a permanent diff once ArgoCD was in place.
 
 Grafana data sources configured:
 - **`Prometheus`** (`http://prometheus:80`) — provisioned automatically by `values-dev.yaml`.
@@ -231,7 +230,7 @@ curl.exe -i http://auth.devrayco.name.ng/api/v1/health
 
 If a lookup fails, use `nslookup HOST 8.8.8.8` or run `ipconfig /flushdns`. A home resolver can cache "does not exist".
 
-**4. Switch HTTPS on in `values-eks.yaml`.** Every one of the 8 Ingresses gets the same annotations, because they share one ALB through the `cartord` group and differing values could conflict:
+**4. Switch HTTPS on in `value-prod.yaml`.** Every one of the 8 Ingresses gets the same annotations, because they share one ALB through the `cartord` group and differing values could conflict:
 
 ```yaml
 alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
@@ -245,12 +244,12 @@ In the same change, the frontend URLs flip from `http://` to `https://` and `ws:
 
 ```
 kubectl get endpoints aws-load-balancer-webhook-service -n kube-system
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml | findstr /c:"certificate-arn"
-helm upgrade --install cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml | findstr /c:"certificate-arn"
+helm upgrade --install cartord ./k8s -n cartord -f k8s/value-prod.yaml
 helm list -n cartord
 ```
 
-The render originally showed 8 `certificate-arn` lines (now 9 after adding the `grafana` Ingress in `values-eks.yaml`). The initial HTTPS upgrade reached **revision 7**.
+The render originally showed 8 `certificate-arn` lines (now 9 after adding the `grafana` Ingress in `value-prod.yaml`). The initial HTTPS upgrade reached **revision 7**.
 
 **6. Test:**
 
@@ -269,8 +268,8 @@ ArgoCD makes Git the source of truth: it watches a branch and makes the cluster 
 ```
 git clone --branch main --single-branch https://github.com/werayco/Cartord.git C:\Users\Ray\cartord-clone-test
 cd C:\Users\Ray\cartord-clone-test
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml | findstr /n "PGDATA"
-helm template cartord ./k8s -n cartord -f k8s/values-dev.yaml -f k8s/values-eks.yaml -f k8s/values-monitoring.yaml | findstr /n /c:"kind: Ingress"
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml | findstr /n "PGDATA"
+helm template cartord ./k8s -n cartord -f k8s/value-prod.yaml | findstr /n /c:"kind: Ingress"
 ```
 
 Expect one `PGDATA` line (the fixed Postgres chart, not a stale copy) and 9 Ingresses (8 application services plus `grafana`).
@@ -399,7 +398,7 @@ In that last output, `limits` print **before** `requests`.
 | Scale-down "worked" but a node came back | Unquoted commas in `--scaling-config` broke in PowerShell, so `desiredSize` stayed above 0 | Quote the value |
 | ArgoCD showed a permanent diff on Grafana | The Grafana chart generates a random admin password on every render | `grafana.admin.existingSecret` pointing at `cartord-secrets`, then deleted old unused `Secret/grafana` |
 | Grafana rejected the new `cartord-secrets` password on login | `grafana.db` on the 2Gi PVC kept the initial password from first boot; `GF_SECURITY_ADMIN_PASSWORD` only seeds an empty DB | Ran `kubectl exec -n cartord deploy/grafana -- grafana cli admin reset-admin-password <password>` |
-| Grafana Ingress schema mismatch | Upstream `grafana` chart uses `ingressClassName` and flat `hosts: [...]` + `path`/`pathType` instead of `className` and `hosts: [{host, paths}]` | Used the upstream `grafana` chart schema (`ingressClassName: alb`, `hosts: [grafana.devrayco.name.ng]`, `path: /`, `pathType: Prefix`) in `values-eks.yaml` |
+| Grafana Ingress schema mismatch | Upstream `grafana` chart uses `ingressClassName` and flat `hosts: [...]` + `path`/`pathType` instead of `className` and `hosts: [{host, paths}]` | Used the upstream `grafana` chart schema (`ingressClassName: alb`, `hosts: [grafana.devrayco.name.ng]`, `path: /`, `pathType: Prefix`) in `value-prod.yaml` |
 | Editor Find and Replace changed more than intended | Regex search matched a second file | Replace in one file only, or deliver the whole file |
 | Several services restarted after a cold start | Not diagnosed. Likely a startup race with the database or Kafka (a guess, not confirmed) | They settle without action. Check `--previous` logs if the counts keep climbing |
 
@@ -416,7 +415,7 @@ In that last output, `limits` print **before** `requests`.
 - Chaos, resilience, and security test playbook documented in `shared/docs/todo/chaos-and-resilience-test-plan.md`.
 
 **Open**
-1. **Pin image tags.** Deployments use `:latest`, which never triggers an ArgoCD diff. A `values-eks.yaml` that adds `image.tag: GIT_SHA` for the 8 services was generated but not yet rendered locally or committed. Because auto-sync is on, pushing it rolls all 8 services within minutes. Commit only that file, watch `kubectl get pods -n cartord -w`, and roll back with `git revert` if needed.
+1. **Pin image tags.** Deployments use `:latest`, which never triggers an ArgoCD diff. A `value-prod.yaml` that adds `image.tag: GIT_SHA` for the 8 services was generated but not yet rendered locally or committed. Because auto-sync is on, pushing it rolls all 8 services within minutes. Commit only that file, watch `kubectl get pods -n cartord -w`, and roll back with `git revert` if needed.
 2. **`cartord-init` SHA tag** returned no result in the Docker Hub check. Re-check before the seed job is used again.
 3. **Prometheus and Jaeger access.** Keep Prometheus and Jaeger private on `kubectl port-forward` (neither has built-in auth). Also rotate `GRAFANA_ADMIN_PASSWORD` in AWS Secrets Manager + via `grafana cli` since Grafana is now public on `https://grafana.devrayco.name.ng`.
 4. **Tighten CORS.** `ALLOW_ORIGINS` (from the secret) is probably `*`. Set it to `https://cartord.devrayco.name.ng` with `aws secretsmanager put-secret-value`, force an ESO sync, and restart the deployments, because `envFrom` is read only at pod start.

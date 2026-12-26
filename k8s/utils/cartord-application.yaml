@@ -12,9 +12,7 @@ spec:
     helm:
       releaseName: cartord
       valueFiles:
-        - values-dev.yaml
-        - values-eks.yaml
-        - values-monitoring.yaml
+        - value-prod.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: cartord

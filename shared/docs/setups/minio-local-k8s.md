@@ -1,6 +1,6 @@
 # MinIO for local Kubernetes
 
-Cartord includes a single-node MinIO chart at `k8s/charts/minio`. Enable it with `k8s/values-local.yaml`, applied after the existing development values. MinIO is disabled in the umbrella chart defaults, so the normal EKS values sequence continues to use S3.
+Cartord includes a single-node MinIO chart at `k8s/charts/minio`. Use `k8s/values-dev.yaml` for development with MinIO. Use `k8s/value-prod.yaml` for production on EKS with S3. Pass only one environment file.
 
 The chart uses the same pinned MinIO and client images as Docker Compose. It creates:
 
@@ -19,8 +19,8 @@ From the repository root:
 
 ```powershell
 kubectl config current-context
-helm lint ./k8s -f k8s/values-dev.yaml -f k8s/values-local.yaml
-helm upgrade --install cartord ./k8s --namespace cartord --create-namespace -f k8s/values-dev.yaml -f k8s/values-local.yaml --wait --wait-for-jobs --timeout 10m
+helm lint ./k8s -f k8s/values-dev.yaml
+helm upgrade --install cartord ./k8s --namespace cartord --create-namespace -f k8s/values-dev.yaml --wait --wait-for-jobs --timeout 10m
 ```
 
 This installs the full application and the dependencies enabled by `values-dev.yaml`. To install only MinIO in an existing local namespace:
@@ -29,7 +29,7 @@ This installs the full application and the dependencies enabled by `values-dev.y
 helm upgrade --install cartord-minio ./k8s/charts/minio --namespace cartord --create-namespace --set fullnameOverride=minio --wait --wait-for-jobs --timeout 5m
 ```
 
-Choose either umbrella ownership or standalone ownership for MinIO; do not install both with the same resource names. A standalone install provisions storage only; auth and inventory still need the environment settings shown in `values-local.yaml`.
+Choose either umbrella ownership or standalone ownership for MinIO; do not install both with the same resource names. A standalone install provisions storage only; auth and inventory still need the environment settings shown in `values-dev.yaml`.
 
 ## Browser access
 
@@ -57,7 +57,7 @@ The local overlay explicitly configures:
 | Credentials | Explicit Secret references to `minio-credentials`, overriding similarly named entries from `cartord-secrets` |
 | Bucket | `product-images` |
 
-Auth's default chart settings leave `PROFILE_PICTURE_S3_BUCKET` empty. The local overlay also explicitly clears inventory's `PRODUCT_IMAGE_S3_BUCKET`, selecting MinIO instead of S3. Do not combine `values-local.yaml` with `values-eks.yaml`.
+Auth's default chart settings leave `PROFILE_PICTURE_S3_BUCKET` empty. The local overlay also explicitly clears inventory's `PRODUCT_IMAGE_S3_BUCKET`, selecting MinIO instead of S3. Do not combine `values-dev.yaml` with `value-prod.yaml`.
 
 If your frontend uses another origin, update both `minio.corsOrigins` and `inventory-service.productImages.corsOrigins`. The defaults include localhost and 127.0.0.1 on ports 8081 and 5173. MinIO uses the server-level `MINIO_API_CORS_ALLOW_ORIGIN` setting; see the [MinIO configuration reference](https://github.com/minio/minio/blob/master/docs/config/README.md).
 

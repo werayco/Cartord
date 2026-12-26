@@ -23,7 +23,7 @@ k8s-init:
 	kubectl create -f k8s/jobs/seed-and-topics.yaml
 
 k8s:
-	helm upgrade --install cartord ./k8s --namespace cartord -f ./k8s/values.yaml --create-namespace
+	helm upgrade --install cartord ./k8s --namespace cartord -f ./k8s/values-dev.yaml --create-namespace
 
 init:
 
