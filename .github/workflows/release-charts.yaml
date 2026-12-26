@@ -35,16 +35,20 @@ jobs:
         env:
           CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
 
-      - name: Stage umbrella chart with dependencies
+      - name: Package umbrella chart with dependencies
         run: |
           mkdir -p .cr-umbrella/cartord-k8s
           cp -r k8s/. .cr-umbrella/cartord-k8s/
           helm dependency update .cr-umbrella/cartord-k8s
+          # Keep only the umbrella package for the next release step.
+          rm -rf .cr-release-packages
+          mkdir -p .cr-release-packages
+          helm package .cr-umbrella/cartord-k8s --destination .cr-release-packages
 
       - name: Release umbrella chart
         uses: helm/chart-releaser-action@cae68fefc6b5f367a0275617c9f83181ba54714f # v1.7.0
         with:
-          charts_dir: .cr-umbrella
+          skip_packaging: true
+          skip_existing: true
         env:
           CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
-          CR_SKIP_EXISTING: "true"

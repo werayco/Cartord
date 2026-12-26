@@ -56,5 +56,8 @@ dependencies:
 - name: debezium-connect
   repository: file://charts/debezium-connect
   version: 0.1.0
-digest: sha256:71353479bad5e480284b62769d43de5ce838203c2a43735b38123fbbd453d7a5
-generated: "2026-11-14T10:35:00Z"
+- name: minio
+  repository: file://charts/minio
+  version: 0.1.0
+digest: sha256:9303efeb2ae14f318ec025e7041d88ea1a14e6a3617928dd828bd48bddaf3ff1
+generated: "2026-12-26T12:56:49.4771029+01:00"
