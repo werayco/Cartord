@@ -48,10 +48,21 @@ jobs:
           mkdir -p .cr-release-packages
           helm package .cr-umbrella/cartord-k8s --destination .cr-release-packages
 
-      - name: Release umbrella chart
+      - name: Install chart-releaser for umbrella release
         uses: helm/chart-releaser-action@cae68fefc6b5f367a0275617c9f83181ba54714f # v1.7.0
         with:
-          skip_packaging: true
-          skip_existing: true
+          install_only: true
         env:
           CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
+
+      - name: Release umbrella chart
+        env:
+          CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
+        run: |
+          owner="${GITHUB_REPOSITORY%%/*}"
+          repo="${GITHUB_REPOSITORY#*/}"
+          # Avoid v1.7.0's unbound latest_tag output in skip_packaging mode.
+          cr upload --owner "$owner" --git-repo "$repo" --commit "$GITHUB_SHA" --skip-existing
+          rm -rf .cr-index
+          mkdir -p .cr-index
+          cr index --owner "$owner" --git-repo "$repo" --push
