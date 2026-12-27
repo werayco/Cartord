@@ -1,8 +1,5 @@
-import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ordersApi, type CustomerOrder } from "../../api/orders";
-import { searchApi } from "../../api/search";
-import { useShop } from "../../context/ShopContext";
 import { useAsync } from "../../hooks/useAsync";
 import { PageHeader, StatCard } from "../../components/ui/StatCard";
 import { EmptyState, ErrorState, Skeleton } from "../../components/ui/feedback";
@@ -27,50 +24,37 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function OrderCard({ order, name }: { order: CustomerOrder; name: string }) {
-  const total = order.quantity * order.unit_price;
+function OrderCard({ order }: { order: CustomerOrder }) {
   return (
     <li className="card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <Link to={`/product/${encodeURIComponent(order.sku)}`} className="font-bold hover:underline">
-              {name}
-            </Link>
-            <StatusBadge status={order.status} />
-          </div>
-          <p className="mt-1 text-sm text-ink/55">
-            {order.quantity} × {money(order.unit_price)}
-            {order.sku !== name ? ` · ${order.sku}` : ""}
-            {order.created_at ? ` · ${formatDate(order.created_at)}` : ""}
-          </p>
-          <p className="mt-1 font-mono text-xs text-ink/40" title={order.id}>
-            {order.id.slice(0, 8)}
-          </p>
+          <StatusBadge status={order.status} />
+          <p className="mt-2 break-all font-mono text-xs text-ink/60">{order.id}</p>
+          {order.created_at && <p className="text-sm text-ink/55">{formatDate(order.created_at)}</p>}
+          <ul className="mt-3 space-y-2">
+            {order.order_items.map((item) => (
+              <li key={item.sku} className="text-sm">
+                <Link to={`/product/${encodeURIComponent(item.sku)}`} className="font-bold hover:underline">{item.item_name}</Link>
+                <span> ? {item.item_quantity} units ? {money(item.item_amount)}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="text-lg font-extrabold">{money(total)}</p>
+        <p className="text-lg font-extrabold">{money(order.total_amount)}</p>
       </div>
     </li>
   );
 }
 
 export default function BuyerOrders() {
-  const { orders: placedHere } = useShop();
   const summary = useAsync((signal) => ordersApi.summary(signal), []);
-  const catalogue = useAsync((signal) => searchApi.all(signal), []);
-
-  const names = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const order of placedHere) map.set(order.sku, order.name);
-    for (const product of catalogue.data ?? []) map.set(product.sku, product.name);
-    return map;
-  }, [placedHere, catalogue.data]);
 
   const records = summary.data?.orders ?? [];
   const delivered = records.filter((order) => order.status === "delivered").length;
   const closed = records.filter((order) => CLOSED.has(order.status)).length;
   const active = records.length - delivered - closed;
-  const spend = summary.data?.total_spend ?? records.filter((order) => order.status === "delivered").reduce((sum, order) => sum + order.quantity * order.unit_price, 0);
+  const spend = summary.data?.total_spend ?? records.filter((order) => order.status === "delivered").reduce((sum, order) => sum + order.total_amount, 0);
   const summaryError = summary.data?.error ? summary.data.message : null;
 
   return (
@@ -101,7 +85,7 @@ export default function BuyerOrders() {
           </div>
           <ul className="mt-6 space-y-3">
             {records.map((order) => (
-              <OrderCard key={order.id} order={order} name={names.get(order.sku) ?? order.sku} />
+              <OrderCard key={order.id} order={order} />
             ))}
           </ul>
         </>

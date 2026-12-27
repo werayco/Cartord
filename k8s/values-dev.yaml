@@ -198,6 +198,27 @@ opentelemetry-operator:
       enabled: false
   enabled: true
 otel-collector:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  startupProbe:
+    httpGet:
+      path: /
+      port: 13133
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 30
+  livenessProbe:
+    timeoutSeconds: 5
+    periodSeconds: 10
+    failureThreshold: 6
+  readinessProbe:
+    timeoutSeconds: 5
+    periodSeconds: 10
+    failureThreshold: 3
   config:
     exporters:
       otlp/jaeger:

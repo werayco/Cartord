@@ -39,7 +39,10 @@ class BuyerController:
         )
 
         if result.scalars().first():
-            return {"response": "this Buyer already exists", "status": "failed"}
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Email or username already taken",
+            )
 
         password_hash = hash_password(payload.password)
 

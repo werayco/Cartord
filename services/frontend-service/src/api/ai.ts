@@ -82,16 +82,23 @@ export function readCard(value: unknown): ChatCard | undefined {
       for (const raw of card.orders) {
         if (!raw || typeof raw !== "object") continue;
         const item = raw as Record<string, unknown>;
-        const quantity = readNumber(item.quantity);
-        const unitPrice = readNumber(item.unit_price);
-        if (quantity === undefined || unitPrice === undefined || typeof item.sku !== "string") continue;
-        orders.push({
-          sku: item.sku,
-          quantity,
-          unitPrice,
-          status: typeof item.status === "string" ? item.status : "",
-          createdAt: typeof item.created_at === "string" ? item.created_at : "",
-        });
+        const lines = Array.isArray(item.order_items) && item.order_items.length
+          ? item.order_items
+          : [{ sku: item.sku, item_quantity: item.quantity, item_amount: Number(item.quantity) * Number(item.unit_price) }];
+        for (const rawLine of lines) {
+          if (!rawLine || typeof rawLine !== "object") continue;
+          const line = rawLine as Record<string, unknown>;
+          const quantity = readNumber(line.item_quantity);
+          const amount = readNumber(line.item_amount);
+          if (!quantity || amount === undefined || typeof line.sku !== "string") continue;
+          orders.push({
+            sku: line.sku,
+            quantity,
+            unitPrice: amount / quantity,
+            status: typeof item.status === "string" ? item.status : "",
+            createdAt: typeof item.created_at === "string" ? item.created_at : "",
+          });
+        }
       }
     }
     return { kind: "order_history", totalOrders, deliveredOrders, totalSpend, orders };

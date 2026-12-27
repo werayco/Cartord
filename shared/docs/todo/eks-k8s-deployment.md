@@ -113,7 +113,7 @@ kubectl get ingressclass
 
 All services read one Kubernetes Secret, `cartord-secrets`, through `envFrom`. That Secret is filled from a single AWS Secrets Manager JSON secret, `cartord/prod/app` (originally 55 keys, now 57 keys with `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD`).
 
-1. **Generate the JSON.** `shared/init_scripts/make_cartord_secret.py` reads `shared/compose_files/.env.k8s` and generates fresh Postgres, JWT, Fernet and delegation secrets. The output file holds every production secret, so keep it **outside the repo** and delete it right after upload.
+1. **Generate the JSON.** `shared/init_scripts/make_cartord_secret.py` reads `shared/compose_files/.env.k8s` and converts its entries directly to JSON without generating credentials, adding defaults, or expanding variable references. The output file holds every production secret, so keep it **outside the repo** and delete it right after upload.
 2. **Create the secret** (reconstructed from notes):
 
 ```
