@@ -3,6 +3,16 @@ entries:
   ai-service:
   - apiVersion: v2
     appVersion: 1.16.0
+    created: "2026-12-28T10:10:37.44830542Z"
+    description: A Helm chart for Kubernetes
+    digest: 66bab41486b683726734e2bb1752d4324c41f8776779feced27df3d93f4c8c41
+    name: ai-service
+    type: application
+    urls:
+    - https://github.com/werayco/Cartord/releases/download/ai-service-0.1.5/ai-service-0.1.5.tgz
+    version: 0.1.5
+  - apiVersion: v2
+    appVersion: 1.16.0
     created: "2026-12-25T21:25:47.161601982Z"
     description: A Helm chart for Kubernetes
     digest: 062666e89e4b55e9bdfcc6a05d800757aaaecdd8c319044221c96f4c187820ed
@@ -12,6 +22,16 @@ entries:
     - https://github.com/werayco/Cartord/releases/download/ai-service-0.1.0/ai-service-0.1.0.tgz
     version: 0.1.0
   auth-service:
+  - apiVersion: v2
+    appVersion: 1.16.0
+    created: "2026-12-28T10:10:37.613625212Z"
+    description: A Helm chart for Kubernetes
+    digest: 8f8d0bb091d43875b096c2b6fc854d09e4b68ef610496fc7f1b65e2ba68b6230
+    name: auth-service
+    type: application
+    urls:
+    - https://github.com/werayco/Cartord/releases/download/auth-service-0.1.5/auth-service-0.1.5.tgz
+    version: 0.1.5
   - apiVersion: v2
     appVersion: 1.16.0
     created: "2026-12-25T21:25:47.328209224Z"
@@ -107,6 +127,13 @@ entries:
     version: 0.1.4
   debezium-connect:
   - apiVersion: v2
+    created: "2026-12-28T10:10:37.805142033Z"
+    digest: 1998a167dabba44e4766981fe50f7ee80395ed4a093352aad7217b193b4519ed
+    name: debezium-connect
+    urls:
+    - https://github.com/werayco/Cartord/releases/download/debezium-connect-0.1.5/debezium-connect-0.1.5.tgz
+    version: 0.1.5
+  - apiVersion: v2
     created: "2026-12-25T21:25:47.540634668Z"
     digest: dfaf94cff4650a1867d708e1e8aea38951338181a3968be1fce67271bf3903ee
     name: debezium-connect
@@ -114,6 +141,16 @@ entries:
     - https://github.com/werayco/Cartord/releases/download/debezium-connect-0.1.0/debezium-connect-0.1.0.tgz
     version: 0.1.0
   frontend-service:
+  - apiVersion: v2
+    appVersion: 0.1.0
+    created: "2026-12-28T10:10:38.025372532Z"
+    description: Cartord web frontend
+    digest: cf6f2ff6742c47246afbba550c9cf52130d11d25af27b61d211b016c72e57636
+    name: frontend-service
+    type: application
+    urls:
+    - https://github.com/werayco/Cartord/releases/download/frontend-service-0.1.5/frontend-service-0.1.5.tgz
+    version: 0.1.5
   - apiVersion: v2
     appVersion: 0.1.0
     created: "2026-12-25T21:25:47.724144149Z"
@@ -127,6 +164,16 @@ entries:
   inventory-service:
   - apiVersion: v2
     appVersion: 1.16.0
+    created: "2026-12-28T10:10:38.216462004Z"
+    description: A Helm chart for Kubernetes
+    digest: dfdc6b18f5fb527360c34a1c6f3880717b23ecaa7f5209d422c2f6f37f8347dc
+    name: inventory-service
+    type: application
+    urls:
+    - https://github.com/werayco/Cartord/releases/download/inventory-service-0.1.5/inventory-service-0.1.5.tgz
+    version: 0.1.5
+  - apiVersion: v2
+    appVersion: 1.16.0
     created: "2026-12-25T21:25:47.945552815Z"
     description: A Helm chart for Kubernetes
     digest: 551379e52a0b16b83eab241c6c1f038505c9882891cecb79a80a6c6dbf807c66
@@ -136,6 +183,16 @@ entries:
     - https://github.com/werayco/Cartord/releases/download/inventory-service-0.1.0/inventory-service-0.1.0.tgz
     version: 0.1.0
   minio:
+  - apiVersion: v2
+    appVersion: 2025.7.23
+    created: "2026-12-28T10:10:38.400481942Z"
+    description: Single-node MinIO for Cartord local development
+    digest: f6002fa2f78c05cd0a0e3c44ae6232f871f766558ef422b8462de00ec5130519
+    name: minio
+    type: application
+    urls:
+    - https://github.com/werayco/Cartord/releases/download/minio-0.1.5/minio-0.1.5.tgz
+    version: 0.1.5
   - apiVersion: v2
     appVersion: 2025.7.23
     created: "2026-12-25T21:25:48.115807328Z"
@@ -149,6 +206,16 @@ entries:
   notification-service:
   - apiVersion: v2
     appVersion: 1.16.0
+    created: "2026-12-28T10:10:38.59474615Z"
+    description: A Helm chart for Kubernetes
+    digest: 8d6a1523bba85c5e628756f2f5f24085f0251a5857ef2eb763374e67ca9812dd
+    name: notification-service
+    type: application
+    urls:
+    - https://github.com/werayco/Cartord/releases/download/notification-service-0.1.5/notification-service-0.1.5.tgz
+    version: 0.1.5
+  - apiVersion: v2
+    appVersion: 1.16.0
     created: "2026-12-25T21:25:48.410354733Z"
     description: A Helm chart for Kubernetes
     digest: 108969d845da76bbe0786a1542ab71d3dbd1938c673826f15c224c737026f128
@@ -158,6 +225,16 @@ entries:
     - https://github.com/werayco/Cartord/releases/download/notification-service-0.1.0/notification-service-0.1.0.tgz
     version: 0.1.0
   order-service:
+  - apiVersion: v2
+    appVersion: 1.16.0
+    created: "2026-12-28T10:10:38.765510864Z"
+    description: A Helm chart for Kubernetes
+    digest: 8547d7ddf4854af783194a1064724d7d604d55eac669ba984bc30b4d383c88d9
+    name: order-service
+    type: application
+    urls:
+    - https://github.com/werayco/Cartord/releases/download/order-service-0.1.5/order-service-0.1.5.tgz
+    version: 0.1.5
   - apiVersion: v2
     appVersion: 1.16.0
     created: "2026-12-25T21:25:48.599832412Z"
@@ -171,6 +248,16 @@ entries:
   payment-service:
   - apiVersion: v2
     appVersion: 1.16.0
+    created: "2026-12-28T10:10:38.988745009Z"
+    description: A Helm chart for Kubernetes
+    digest: 6703f529cabce23321fc2de0a32f5f33c7efd1330031d5dcc7255b36a8484c6d
+    name: payment-service
+    type: application
+    urls:
+    - https://github.com/werayco/Cartord/releases/download/payment-service-0.1.5/payment-service-0.1.5.tgz
+    version: 0.1.5
+  - apiVersion: v2
+    appVersion: 1.16.0
     created: "2026-12-25T21:25:48.762907891Z"
     description: A Helm chart for Kubernetes
     digest: 6a067d20281bbb5a30bea86045c371a3da867a41a1c2478bac0add6c9c1f6ed3
@@ -180,6 +267,16 @@ entries:
     - https://github.com/werayco/Cartord/releases/download/payment-service-0.1.0/payment-service-0.1.0.tgz
     version: 0.1.0
   postgres:
+  - apiVersion: v2
+    appVersion: 1.16.0
+    created: "2026-12-28T10:10:39.174293497Z"
+    description: A Helm chart for Kubernetes
+    digest: e0f50c0f70ff34900594ac4dd6459c6efdaa02a38e70f686876321da9038435a
+    name: postgres
+    type: application
+    urls:
+    - https://github.com/werayco/Cartord/releases/download/postgres-0.1.5/postgres-0.1.5.tgz
+    version: 0.1.5
   - apiVersion: v2
     appVersion: 1.16.0
     created: "2026-12-25T21:25:48.943998407Z"
@@ -193,6 +290,16 @@ entries:
   search-service:
   - apiVersion: v2
     appVersion: 1.16.0
+    created: "2026-12-28T10:10:39.371602887Z"
+    description: A Helm chart for Kubernetes
+    digest: 9471fd6a5a2ad16dd600a0729389658343bb35743340c2100e4fce4d4f743f08
+    name: search-service
+    type: application
+    urls:
+    - https://github.com/werayco/Cartord/releases/download/search-service-0.1.5/search-service-0.1.5.tgz
+    version: 0.1.5
+  - apiVersion: v2
+    appVersion: 1.16.0
     created: "2026-12-25T21:25:49.103573664Z"
     description: A Helm chart for Kubernetes
     digest: 3be96590b0cfdb65b11e5b51f40d0861edf38d9c9890c23620712f3a2c4dfcc6
@@ -201,4 +308,4 @@ entries:
     urls:
     - https://github.com/werayco/Cartord/releases/download/search-service-0.1.0/search-service-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-26T14:52:41.512439828Z"
+generated: "2026-12-28T10:10:39.371666185Z"
