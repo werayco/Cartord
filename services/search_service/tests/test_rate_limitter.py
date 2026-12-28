@@ -68,32 +68,32 @@ class RedisRateLimitTests(unittest.IsolatedAsyncioTestCase):
         await self.redis.aclose()
         await self.other_redis.aclose()
 
-    async def test_sixth_request_rejected_across_routes_and_workers(self):
-        for _ in range(5):
+    async def test_sixteenth_request_rejected_across_routes_and_workers(self):
+        for _ in range(15):
             self.assertEqual((await request(self.middleware))["status"], 200)
         response = await request(self.other_worker, path="/api/v1/search/items/all")
         self.assertEqual(response["status"], 429)
         self.assertTrue(1 <= int(dict(response["headers"])[b"retry-after"]) <= 60)
         self.assertEqual((await request(self.other_worker, ip="127.0.0.2"))["status"], 200)
 
-    async def test_concurrent_workers_allow_exactly_five(self):
+    async def test_concurrent_workers_allow_exactly_fifteen(self):
         responses = await asyncio.gather(*(
             request(self.middleware if i % 2 else self.other_worker)
             for i in range(30)
         ))
-        self.assertEqual(sum(r["status"] == 200 for r in responses), 5)
-        self.assertEqual(sum(r["status"] == 429 for r in responses), 25)
+        self.assertEqual(sum(r["status"] == 200 for r in responses), 15)
+        self.assertEqual(sum(r["status"] == 429 for r in responses), 15)
 
     async def test_expired_slot_is_released_without_resetting_recent_requests(self):
         key = f"{self.prefix}127.0.0.1"
         seconds, micros = await self.redis.time()
         now = seconds * 1000 + micros // 1000
-        await self.redis.zadd(key, {"old": now - 60000, **{f"new{i}": now for i in range(4)}})
+        await self.redis.zadd(key, {"old": now - 60000, **{f"new{i}": now for i in range(14)}})
         self.assertEqual((await request(self.middleware))["status"], 200)
         self.assertEqual((await request(self.other_worker))["status"], 429)
 
     async def test_keys_expire_and_rejections_do_not_extend_ttl(self):
-        for _ in range(5):
+        for _ in range(15):
             await request(self.middleware)
         key = f"{self.prefix}127.0.0.1"
         ttl = await self.redis.pttl(key)

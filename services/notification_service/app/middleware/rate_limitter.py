@@ -40,10 +40,10 @@ class RateLimitMiddleware:
             )
             return
 
-        if count > 5:
+        if count > 15:
             await RateLimitMiddleware.reject(
                 send, 429,
-                b'{"detail":"Rate limit exceeded. Maximum 5 requests per minute."}',
+                b'{"detail":"Rate limit exceeded. Maximum 15 requests per minute."}',
                 max(1, ttl),
             )
             return

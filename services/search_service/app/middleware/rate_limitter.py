@@ -14,7 +14,7 @@ local clock = redis.call('TIME')
 local now = tonumber(clock[1]) * 1000 + math.floor(tonumber(clock[2]) / 1000)
 local window = 60000
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - window)
-if redis.call('ZCARD', KEYS[1]) >= 5 then
+if redis.call('ZCARD', KEYS[1]) >= 15 then
     local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
     return math.max(1, tonumber(oldest[2]) + window - now)
 end
@@ -55,7 +55,7 @@ class RateLimitMiddleware:
         if wait_ms > 0:
             await self.reject(
                 send, 429,
-                b'{"detail":"Rate limit exceeded. Maximum 5 requests per minute."}',
+                b'{"detail":"Rate limit exceeded. Maximum 15 requests per minute."}',
                 max(1, ceil(wait_ms / 1000)),
             )
             return
