@@ -189,8 +189,8 @@ glitchtip:
 grafana:
   admin:
     existingSecret: cartord-secrets
-    passwordKey: GRAFANA_ADMIN_PASSWORD
-    userKey: GRAFANA_ADMIN_USER
+    passwordKey: GF_SECURITY_ADMIN_PASSWORD
+    userKey: GF_SECURITY_ADMIN_USER
   datasources:
     datasources.yaml:
       apiVersion: 1
