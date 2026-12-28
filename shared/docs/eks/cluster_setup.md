@@ -654,7 +654,7 @@ kubectl get application cartord -n argocd -o jsonpath="{.spec.source.targetRevis
 
 The two jobs stay outside ArgoCD. The ESO manifests could later be adopted by a second Application.
 
-**Image tags.** The charts default to `tag: "latest"`, which never changes in Git, so ArgoCD would not see a new image. Pinning each service to the CI commit SHA (`image.tag: GIT_SHA` under the 8 services in `value-prod.yaml`) makes an image change a visible Git diff and gives a rollback button. Check the tag exists first (`200` yes, `404` no):
+**Image tags.** Production image tags are configured under each of the 8 services in `k8s/value-prod.yaml`; Helm merges these over the child chart defaults. After all images build successfully on `main`, CI updates these parent `image.tag` values to the built commit SHA and commits the file. ArgoCD watches `main` with this values file, so the changed tags trigger a rollout. Child chart tags remain standalone defaults. The initial `latest` tags use `pullPolicy: Always`, but publishing a new image under the same tag alone does not trigger a rollout. For a manual pin, check that the tag exists first (`200` yes, `404` no):
 
 ```
 curl.exe -s -o NUL -w "%{http_code}\n" https://hub.docker.com/v2/repositories/werayco/auth-service/tags/GIT_SHA

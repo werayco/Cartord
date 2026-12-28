@@ -113,10 +113,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for chart in auth-service inventory-service order-service payment-service search-service notification-service ai-service frontend-service; do
-            file="k8s/charts/${chart}/values.yaml"
-            sed -i -E "s/^([[:space:]]*tag:)[[:space:]]*.*/\\1 \"${IMAGE_TAG}\"/" "$file"
-          done
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          path = Path("k8s/value-prod.yaml")
+          content = path.read_text()
+          tag = os.environ["IMAGE_TAG"]
+          if not re.fullmatch(r"[0-9a-f]{40}", tag):
+              raise SystemExit("IMAGE_TAG must be a full commit SHA")
+          for service in (
+              "auth-service", "inventory-service", "order-service", "payment-service",
+              "search-service", "notification-service", "ai-service", "frontend-service",
+          ):
+              pattern = rf'(?m)^({re.escape(service)}:\n  image:\n    tag:) [^\n]*$'
+              content, count = re.subn(pattern, lambda match: f'{match[1]} "{tag}"', content)
+              if count != 1:
+                  raise SystemExit(f"Expected exactly one production image tag for {service}")
+          path.write_text(content)
+          PY
 
       - name: Commit deployment update
         shell: bash
@@ -124,6 +140,6 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add k8s/charts/*/values.yaml
+          git add k8s/value-prod.yaml
           git commit -m "chore: deploy images ${GITHUB_SHA}" || exit 0
           git push origin HEAD:main
