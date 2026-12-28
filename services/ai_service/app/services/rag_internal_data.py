@@ -4,13 +4,10 @@ Cartord is a marketplace where buyers shop from independent sellers. Prices are 
 
 Who created Cartord? Cartord was created by Ray, an ML/AI engineer with five years of experience. Ray started working on Cartord on July 13, 2026. Ray's GitHub profile is https://github.com/werayco and LinkedIn profile is https://www.linkedin.com/in/ayodeji-ray-a27547220. The Cartord repository is https://github.com/werayco/Cartord.
 
+Is Cartord open source? Yes, Cartord is open-source software. The source code is available on GitHub at https://github.com/werayco/Cartord
 
 
 How do I sign in? Open Sign in. Choose the Buyer or Seller tab, then enter your username and password. After a buyer signs in, Cartord opens the shop. A seller goes to the seller dashboard.
-
-
-
-How do I create an account? Choose Get started on the public site, or Sign up. To sell, choose Sell in the top bar or Start selling in the buyer sidebar, which opens seller sign-up.
 
 
 
@@ -32,9 +29,6 @@ Where do I see my orders? Buyers open My Orders in the sidebar. That page lists 
 
 Where is my cart and how do I check out? Open My Cart in the sidebar, or the cart icon in the top bar while you are shopping. The cart page is where you change quantities, remove items, and place the order. Each cart line becomes its own order and is paid from your wallet.
 
-
-
-Where is my wishlist? Open Wishlist in the buyer sidebar. A heart on a product saves it. Saved items stay in this browser only.
 
 
 
