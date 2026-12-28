@@ -21,6 +21,9 @@ INTENT_SYSTEM_PROMPT = (
     "'place_order' if they want to buy a new item, 'check_balance' if they're asking "
     "about their wallet balance, 'transfer_money' if they want to send money to another user, 'order_detail' if they ask about a specific existing order's details, status, or items, otherwise 'general'. "
     "General order history or aggregate order analytics are 'general'. An order lookup is never 'place_order'. "
+    "Use 'policy_question' for Cartord facts, creator, ownership, history, policies, and return/refund/exchange guidance, "
+    "including 'How do I return an item?' and 'I want to return my order'. "
+    "Use 'order_detail' only for explicit order lookups, not policy guidance. "
     "Use 'payment_detail' for purchase payment status/details, including messages mentioning a payment ID. "
     "Use 'transfer_detail' for the status/details of a specific existing money transfer. "
     "Use 'transfer_history' to list past transfers; this does not require a reference number. "
@@ -55,8 +58,6 @@ async def classify_intent(
         if isinstance(message, HumanMessage)
     )
 
-    # A reference-only reply continues the established lookup, even if the
-    # assistant previously asked in prose instead of starting an interrupt.
     try:
         UUID(str(latest_user_message.content).strip())
     except ValueError:

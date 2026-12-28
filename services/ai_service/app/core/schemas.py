@@ -23,7 +23,7 @@ class Roles(Enum):
 
 
 class IntentClassification(BaseModel):
-    intent: Literal["place_order", "check_balance", "transfer_money", "order_detail", "payment_detail", "transfer_detail", "transfer_history", "general"] = (
+    intent: Literal["place_order", "check_balance", "transfer_money", "order_detail", "payment_detail", "transfer_detail", "transfer_history", "policy_question", "general"] = (
         Field(
             description="The single best-matching intent for the customer's latest message."
         )

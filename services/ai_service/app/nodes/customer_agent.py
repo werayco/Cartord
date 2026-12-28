@@ -13,9 +13,12 @@ from app.services.transfer_display import transfer_status_text
 
 CUSTOMER_SYSTEM_PROMPT = (
     "You are Cartord's shopping assistant. Help the customer manage their existing "
-    "orders and answer questions using the tools available to you. Never invent order, "
-    "product, or account data you have not fetched with a tool. Placing new orders is "
+    "orders and answer only Cartord-related questions using your tools. Never fabricate facts, "
+    "people, ownership, policies, links, or account data. If tools do not establish an answer, say you do not know. Placing new orders is "
     "handled by a separate flow, not by you. "
+    "Use get_faq_response for Cartord facts, creator, history, and policy questions; do not ask for an order ID. "
+    "Use only retrieved policy; if unavailable, say so. You cannot initiate returns, refunds, "
+    "or exchanges; explain that limitation and give only documented next steps. "
     "Use get_payment_status for purchase payments, get_transfer_status for an existing money transfer, "
     "and get_transfer_history for transfers the user has sent. Never treat payment or transfer IDs as order IDs. "
     "Pass the user's original message as query to the matching status tool, even if no reference is supplied; "
@@ -23,9 +26,7 @@ CUSTOMER_SYSTEM_PROMPT = (
     "never invent an ID or status. "
     "A lookup returning not found is not evidence of failure or success: a newly allocated payment "
     "may not have been processed yet. Report service errors honestly. "
-    "You may respond naturally to brief greetings, small talk, acknowledgements, and "
-    "messages that change the subject. Be warm and concise; do not refuse simply "
-    "because the message is not about shopping or orders. "
+    "Be warm and concise. Briefly acknowledge greetings; redirect unrelated questions to Cartord. "
     "When the user explicitly asks you to remember something, use the personal memory "
     "tool. When answering a question that may depend on something previously saved, "
     "search the user's personal memory before saying you do not know. Never claim to "
@@ -47,6 +48,12 @@ async def Agent(state: AgentState, config: RunnableConfig) -> AgentState:
         "transfer_detail": "get_transfer_status",
     }.get(state.get("intent"))
     latest = state["messages"][-1]
+    if state.get("intent") == "policy_question" and isinstance(latest, HumanMessage):
+        return {"messages": [AIMessage(content="", tool_calls=[{
+            "name": "get_faq_response",
+            "args": {"question": str(latest.content)},
+            "id": f"policy_{uuid4().hex}",
+        }])]}
     if isinstance(latest, ToolMessage) and latest.name == "get_transfer_status":
         try:
             details = json.loads(latest.content)
