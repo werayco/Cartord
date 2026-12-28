@@ -3,7 +3,7 @@
 # These image settings override child chart defaults; latest is the initial fallback.
 ai-service:
   image:
-    tag: "latest"
+    tag: "dcc34351027f39d5c6549157a6900e038c5bc342"
     pullPolicy: Always
   ingress:
     annotations:
@@ -24,7 +24,7 @@ ai-service:
         pathType: Prefix
 auth-service:
   image:
-    tag: "latest"
+    tag: "dcc34351027f39d5c6549157a6900e038c5bc342"
     pullPolicy: Always
   env:
   - name: OTEL_SERVICE_NAME
@@ -97,7 +97,7 @@ elasticsearch:
     enabled: false
 frontend-service:
   image:
-    tag: "latest"
+    tag: "dcc34351027f39d5c6549157a6900e038c5bc342"
     pullPolicy: Always
   env:
   - name: VITE_AUTH_SERVICE_URL
@@ -237,7 +237,7 @@ grafana:
     value: monitoring
 inventory-service:
   image:
-    tag: "latest"
+    tag: "dcc34351027f39d5c6549157a6900e038c5bc342"
     pullPolicy: Always
   ingress:
     annotations:
@@ -347,7 +347,7 @@ minio:
   enabled: false
 notification-service:
   image:
-    tag: "latest"
+    tag: "dcc34351027f39d5c6549157a6900e038c5bc342"
     pullPolicy: Always
   ingress:
     annotations:
@@ -372,7 +372,7 @@ opentelemetry-operator:
   enabled: false
 order-service:
   image:
-    tag: "latest"
+    tag: "dcc34351027f39d5c6549157a6900e038c5bc342"
     pullPolicy: Always
   ingress:
     annotations:
@@ -475,7 +475,7 @@ otel-collector:
     value: monitoring
 payment-service:
   image:
-    tag: "latest"
+    tag: "dcc34351027f39d5c6549157a6900e038c5bc342"
     pullPolicy: Always
   ingress:
     annotations:
@@ -574,7 +574,7 @@ redis:
       repository: os-shell
 search-service:
   image:
-    tag: "latest"
+    tag: "dcc34351027f39d5c6549157a6900e038c5bc342"
     pullPolicy: Always
   ingress:
     annotations:

@@ -3,7 +3,7 @@ replicaCount: 1
 image:
   repository: werayco/ai-service
   pullPolicy: Always # IfNotPresent
-  tag: "latest"
+  tag: "55af2c3bfec13c2eae463c428deb579cc711b96d"
 
 imagePullSecrets: []
 nameOverride: ""
