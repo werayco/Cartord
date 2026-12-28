@@ -11,7 +11,6 @@ on:
 permissions:
   contents: write
 
-# All releases write the same gh-pages index, including manual runs.
 concurrency:
   group: helm-chart-releases
   cancel-in-progress: false

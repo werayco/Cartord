@@ -1,4 +1,5 @@
 import hashlib
+import json
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -9,13 +10,16 @@ import bcrypt
 from fastapi import Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
-from sqlalchemy import select
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.schemas import Roles
 from app.db.redis_client import redis_client
 from app.db.session import get_db
 from app.models.seller import Seller
+from app.models.buyer import Buyer
 from app.services.circuit_breaker import breaker as payment_breaker
 
 bearer_scheme = HTTPBearer()
@@ -28,6 +32,7 @@ AI_AGENT_SCOPES = {
     "orders:read",
     "orders:write",
     "wallet:read",
+    "transfers:write",
     "users:read",
     "profile:write",
 }
@@ -242,3 +247,54 @@ def _fernet() -> Fernet:
         return Fernet(settings.LLM_API_KEY_ENCRYPTION_KEY.encode())
     except Exception as error:
         raise HTTPException(status_code=503, detail="LLM key storage is misconfigured") from error
+
+
+recipient_cache = Redis(host=settings.REDIS_HOST, port=settings.REDIS_PORT,
+              decode_responses=True, socket_connect_timeout=1, socket_timeout=1)
+RECIPIENT_CACHE_TTL = 60
+RECIPIENT_CACHE_VERSION_KEY = "auth:recipients:version"
+
+
+async def invalidate_recipient_cache():
+    # A generation avoids scanning Redis and prevents an in-flight old query
+    # from repopulating the current generation after a profile change.
+    try:
+        await recipient_cache.incr(RECIPIENT_CACHE_VERSION_KEY)
+    except RedisError:
+        pass  # Cache entries expire shortly even when invalidation is unavailable.
+
+
+async def find_recipients(query, sender_id, db, *, exact=True, limit=5):
+    query = query.strip().lower()
+    if not query:
+        raise HTTPException(422, "Enter a username, email, or name")
+    key = None
+    try:
+        version = await recipient_cache.get(RECIPIENT_CACHE_VERSION_KEY) or "0"
+        key = "auth:recipients:" + json.dumps([version, str(sender_id), exact, limit, query])
+        cached = await recipient_cache.get(key)
+        if cached is not None:
+            rows = json.loads(cached)
+            if isinstance(rows, list) and all(isinstance(row, dict) and
+                    all(isinstance(row.get(field), str) for field in ("id", "name", "username", "email"))
+                    and row["id"] != str(sender_id) for row in rows):
+                return rows
+    except (RedisError, ValueError, TypeError):
+        pass
+
+    if exact:
+        match = or_(func.lower(Buyer.username) == query, func.lower(Buyer.email) == query,
+                    func.lower(Buyer.name) == query)
+    else:
+        pattern = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        match = or_(*(column.ilike(pattern, escape="\\") for column in (Buyer.name, Buyer.username, Buyer.email)))
+    result = await db.execute(select(Buyer).where(Buyer.id != sender_id, match)
+                              .order_by(Buyer.username, Buyer.id).limit(limit))
+    rows = [{"id": str(row.id), "name": row.name, "full_name": row.name,
+             "username": row.username, "email": row.email} for row in result.scalars().all()]
+    if key is not None:
+        try:
+            await recipient_cache.setex(key, RECIPIENT_CACHE_TTL, json.dumps(rows))
+        except RedisError:
+            pass
+    return rows

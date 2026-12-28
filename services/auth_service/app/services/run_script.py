@@ -54,6 +54,7 @@ async def create_buyer(db, data: dict) -> None:
                 "customer_id": str(buyer.id),
                 "email": buyer.email,
                 "username": buyer.username,
+                    "name": buyer.name,
             },
         )
     )

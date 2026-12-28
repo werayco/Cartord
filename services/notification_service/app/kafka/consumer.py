@@ -13,6 +13,7 @@ from opentelemetry.trace import get_tracer_provider
 
 
 from app.core.config import settings
+from app.core.utils import payment_receipt_details
 
 from app.services.email_client import email_service
 
@@ -246,9 +247,10 @@ class KafkaConsumer:
 
                 return
 
-            payment_id = event_data.get("payment_id", "Unknown")
+            greeting, items_html = payment_receipt_details(event_data)
+            payment_id = html.escape(str(event_data.get("payment_id", "Unknown")))
 
-            order_id = event_data.get("order_id", "Unknown")
+            order_id = html.escape(str(event_data.get("order_id", "Unknown")))
 
             subtotal = event_data.get("subtotal", 0.00)
 
@@ -272,7 +274,7 @@ class KafkaConsumer:
 
                     <h1>Payment Successful!</h1>
 
-                    <p>Dear Customer,</p>
+                    <p>{greeting}</p>
 
                     <p>Your payment has been successfully processed.</p>
 
@@ -287,6 +289,7 @@ class KafkaConsumer:
                     </ul>
 
                     <p>Thank you for your purchase!</p>
+                    {items_html}
 
                 </body>
 
@@ -305,7 +308,7 @@ class KafkaConsumer:
 
                     <h1>Payment Failed</h1>
 
-                    <p>Dear Customer,</p>
+                    <p>{greeting}</p>
 
                     <p>We were unable to process your payment.</p>
 
@@ -320,6 +323,7 @@ class KafkaConsumer:
                     </ul>
 
                     <p>Please try again or contact support.</p>
+                    {items_html}
 
                 </body>
 

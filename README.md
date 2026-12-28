@@ -210,43 +210,32 @@ flowchart LR
 
 Buyer-to-buyer wallet transfers support two entry points, both secured with 6-digit email OTPs, idempotency keys, SHA-256 OTP hashing (10-minute expiry), self-transfer checks, and row-locked atomic settlement via the outbox/CDC pipeline.
 
-- **Manual flow:**
-  1. Look up recipient on Auth Service (`GET /api/v1/auth/buyer/recipient?query=<username_or_email>` or `GET /api/v1/auth/buyer/search?name=<query>&limit=5`, both Redis-cached).
-  2. Start transfer: `POST /api/v1/wallets/transfers` (`recipient_id`, `amount`, `idempotency_key`).
-  3. Confirm OTP: `POST /api/v1/wallets/transfers/{transfer_id}/verify-otp`.
-  4. Check status: `GET /api/v1/wallets/transfers/{transfer_id}`.
-- **AI-assisted flow** (`services/ai_service/app/nodes/rencie_flow.py` over `/api/v1/ws/chat`):
-  1. Extracts recipient/amount slots (up to 3 lookup attempts) and validates via `GET /api/v1/auth/buyer/recipient`.
-  2. Emits `transfer.initiate.requested` and `transfer.otp.requested` outbox events.
-  3. Pauses via LangGraph `interrupt` with a summary card (supports OTP input, `resend`, or `cancel`; up to 3 invalid attempts).
-  4. Emits `transfer.confirm.requested` so Payment Service settles atomically and emits `transfer.completed` or `transfer.failed`.
+Both the transfer dialog and AI assistant look up recipients through **Auth Service**, which checks Redis first and queries its database on a cache miss. Transfer initiation, OTP verification, resend, cancellation, settlement, and status belong to **Payment Service**.
+
+1. Find the recipient: `GET /api/v1/auth/buyer/recipients?query=<username_or_email>`.
+2. Start: `POST /api/v1/wallets/transfers` with `recipient_id`, `amount`, and `idempotency_key`.
+3. Payment creates an `awaiting_otp` transfer and queues the OTP email in its outbox.
+4. Verify: `POST /api/v1/wallets/transfers/{id}/verify-otp`. Payment changes the status to `processing` and queues `transfer.execute.requested`.
+5. The payment consumer atomically debits, credits, updates the status, and queues the result event. The dialog polls `GET /api/v1/wallets/transfers/{id}` every 2.5 seconds after each response.
+
+The AI flow pauses for the OTP and uses the same payment endpoints; it does not generate or verify OTPs itself. Notification sends OTP emails from the payment outbox events.
+
+**Existing installations:** run the payment migrations before deploying this change; no recipient-directory backfill is needed. See [payment transfer rollout instructions](shared/docs/setups/payment-transfers.md).
 
 ```mermaid
 flowchart LR
-    Buyer([Buyer])
-    AuthSvc[Auth Service]
-    AISvc[AI Service]
-    PaySvc[Payment Service]
-    NotifSvc[Notification Service]
-    CDC{{CDC}}
-    Kafka[[Kafka Topics]]
-
-    Buyer -->|"(1) Lookup recipient<br/>/buyer/recipient"| AuthSvc
-    Buyer -.->|"AI chat flow<br/>/ws/chat"| AISvc
-    Buyer -->|"Manual API flow<br/>/wallets/transfers"| PaySvc
-
-    AISvc -.->|"(2) transfer.initiate / otp / confirm"| CDC
-    CDC -.-> Kafka
-    Kafka -->|"(3) process transfer & OTP"| PaySvc
-    Kafka -->|"(3) send OTP / result email"| NotifSvc
-    PaySvc -.->|"(4) transfer.completed / failed"| CDC
-
-    classDef service fill:#3a3a3a,stroke:#888,color:#fff;
-    classDef topic fill:#0f3d24,stroke:#2e8b57,color:#fff;
-    classDef cdc fill:#6b2b2b,stroke:#c05050,color:#fff;
-    class AuthSvc,AISvc,PaySvc,NotifSvc service;
-    class Kafka topic;
-    class CDC cdc;
+    UI[Transfer dialog] -->|Recipient lookup| Auth[Auth API]
+    AI[AI assistant] -->|Recipient lookup| Auth
+    Auth -->|Check first| Redis[(Redis cache)]
+    Auth -->|Cache miss| AuthDB[(Auth database)]
+    UI -->|Start, verify, status| Pay[Payment API]
+    AI -->|Start, verify| Pay
+    Pay -->|Transfer state and events| DB[(Payment database + outbox)]
+    DB --> CDC[Debezium]
+    CDC --> Kafka[Payment topic]
+    Kafka -->|OTP email| Notify[Notification service]
+    Kafka -->|Execute authorized transfer| Worker[Payment consumer]
+    Worker -->|Balances, final status and result event| DB
 ```
 
 ---

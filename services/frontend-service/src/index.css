@@ -277,6 +277,26 @@ html.route-leaving::after {
   :root[data-theme="dark"] :is(.action-primary, .landing-secondary, .landing-yellow):hover {
     background-color: #e2e8f0;
   }
+  .onboarding-page {
+    --app-accent: 4 120 87;
+    --brand-soft: 236 253 245;
+    --brand-border: 167 243 208;
+  }
+  :root[data-theme="dark"] .onboarding-page {
+    --app-accent: 52 211 153;
+    --brand-soft: 6 78 59;
+    --brand-border: 6 95 70;
+  }
+  .onboarding-page button.action-primary,
+  :root[data-theme="dark"] .onboarding-page button.action-primary {
+    background-color: #047857;
+    color: #fff;
+  }
+  .onboarding-page button.action-primary:hover,
+  :root[data-theme="dark"] .onboarding-page button.action-primary:hover {
+    background-color: #065f46;
+  }
+  .onboarding-page input[type="radio"] { accent-color: rgb(var(--app-accent)); }
   :root[data-theme="dark"] :is(.auth-layout, .public-nav-solid, .landing-footer-panel) {
     background-color: rgb(var(--app-page));
   }

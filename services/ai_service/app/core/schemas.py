@@ -1,17 +1,15 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-
 from enum import Enum
-
 from typing import Literal
-
 from uuid import UUID
-
-
 from pydantic import BaseModel, Field
-
 
 class AIRequest(BaseModel):
     query: str
+
+
+class InterruptReplyRelevance(BaseModel):
+    related: bool = Field(description="Whether the reply addresses the specific input requested, including invalid attempts or clarification about that input.")
 
 
 class Conversation(BaseModel):
@@ -25,10 +23,15 @@ class Roles(Enum):
 
 
 class IntentClassification(BaseModel):
-    intent: Literal["place_order", "check_balance", "transfer_money", "general"] = (
+    intent: Literal["place_order", "check_balance", "transfer_money", "order_detail", "payment_detail", "transfer_detail", "transfer_history", "general"] = (
         Field(
             description="The single best-matching intent for the customer's latest message."
         )
+    )
+
+    order_id: str | None = Field(
+        default=None,
+        description="Full order UUID explicitly supplied by the customer for order_detail; otherwise null. Never invent it.",
     )
 
     product_query: str | None = Field(

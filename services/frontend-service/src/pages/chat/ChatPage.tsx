@@ -7,6 +7,7 @@ import { ChatSocket, submitAIMessageFeedback, type ChatCard, type ChatStatus, ty
 import { tokenStore } from "../../api/tokenStore";
 import type { Product } from "../../api/types";
 import { useAuth } from "../../context/AuthContext";
+import { useOnboarding } from "../../context/OnboardingContext";
 import { usePersisted } from "../../hooks/usePersisted";
 import { useSpeechToText } from "../../hooks/useSpeechToText";
 import { ProductCard } from "../../components/ProductCard";
@@ -55,6 +56,13 @@ const INITIAL_THOUGHTS = [
   "Putting the response together...",
 ];
 const historyLabels = ["Today", "Yesterday", "Last 7 days", "Older"] as const;
+const welcomeGreetings = [
+  "How can I help you shop",
+  "How can I help you",
+  "What are we shopping for today",
+  "What can I help you find",
+  "Ready to find something you love",
+] as const;
 type HistoryLabel = (typeof historyLabels)[number];
 
 function groupHistory(chats: Conversation[]) {
@@ -78,6 +86,9 @@ const newConversation = (): Conversation => ({ id: uid(), title: "New chat", upd
 export default function ChatPage() {
   const location = useLocation();
   const { user, role, logout } = useAuth();
+  const { profile } = useOnboarding();
+  const displayName = profile?.preferred_name.trim() || user?.name || user?.username;
+  const [welcomeGreeting] = useState(() => welcomeGreetings[Math.floor(Math.random() * welcomeGreetings.length)]);
   const [chats, setChats] = usePersisted<Conversation[]>(user ? `cartord.${user.username}.chats` : null, []);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -579,7 +590,7 @@ export default function ChatPage() {
             {(!active || active.messages.length === 0) && (
               <div className="mx-auto mt-8 max-w-md text-center">
                 <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-surface text-ink/70"><Icon name="chat" size={26} /></span>
-                <h2 className="mt-4 text-xl font-semibold">How can I help you shop?</h2>
+                <h2 className="mt-4 text-xl font-semibold">{welcomeGreeting}{displayName ? `, ${displayName}` : ""}?</h2>
                 <p className="mt-1 text-sm text-ink/60">Ask about products, compare options, or get answers about orders and returns.</p>
               </div>
             )}

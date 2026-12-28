@@ -20,6 +20,23 @@ from app.models.outbox import OutboxEvent
 
 
 class CheckoutTests(unittest.IsolatedAsyncioTestCase):
+    async def test_buyer_name_comes_from_authenticated_profile(self):
+        from app.core.utils import get_customer_name
+        response = MagicMock(status=200)
+        response.json = AsyncMock(return_value={"name": "Ray"})
+        request = MagicMock()
+        request.__aenter__ = AsyncMock(return_value=response)
+        request.__aexit__ = AsyncMock(return_value=False)
+        session = MagicMock()
+        session.get.return_value = request
+        client = MagicMock()
+        client.__aenter__ = AsyncMock(return_value=session)
+        client.__aexit__ = AsyncMock(return_value=False)
+        with patch("app.core.utils.aiohttp.ClientSession", return_value=client):
+            name = await get_customer_name({"access_token": "test-token"})
+        self.assertEqual(name, "Ray")
+        self.assertEqual(session.get.call_args.kwargs["headers"], {"Authorization": "Bearer test-token"})
+
     def setUp(self):
         self.db = MagicMock()
         self.db.commit = AsyncMock()
@@ -42,11 +59,15 @@ class CheckoutTests(unittest.IsolatedAsyncioTestCase):
         with patch("app.controllers.order_controller.update_inventory", new=AsyncMock(side_effect=[
             self.reservation("Shirt", "12.35"), self.reservation("Shoes", "20.10")
         ])):
-            result = await OrderController.create_orders(payload, self.user, "test@example.com", self.db)
+            result = await OrderController.create_orders(payload, self.user, "test@example.com", self.db, "Ray")
         orders = [row for row in self.added if isinstance(row, Order)]
         events = [row for row in self.added if isinstance(row, OutboxEvent)]
         self.assertEqual((len(orders), len(events), len(result)), (1, 1, 1))
         self.assertEqual(events[0].aggregate_id, result[0]["order_id"])
+        self.assertEqual(events[0].payload["customer_name"], "Ray")
+        self.assertEqual(events[0].payload["payment_id"], result[0]["payment_id"])
+        self.assertEqual(OrderResponse(**result[0]).payment_id, result[0]["payment_id"])
+        UUID(result[0]["payment_id"])
         self.assertEqual(orders[0].total_amount, Decimal("85.00"))
         self.assertEqual(result[0]["order_items"][0]["item_name"], "Shirt")
         self.assertEqual(result[0]["order_items"][1]["item_amount"], 60.3)

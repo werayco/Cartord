@@ -82,7 +82,7 @@ class TransferTests(unittest.IsolatedAsyncioTestCase):
         self.sessions = async_sessionmaker(scoped, expire_on_commit=False)
         self.sender, self.recipient = uuid4(), uuid4()
         self.user = {"id": str(self.sender), "email": "sender@example.com", "role": "buyer"}
-        self.body = StartTransfer(recipient_id=self.recipient, amount="12.34", idempotency_key=uuid4())
+        self.body = StartTransfer(recipient_id=self.recipient, recipient_name="Ada Example", amount="12.34", idempotency_key=uuid4())
         async with self.sessions() as db:
             db.add_all([UserWallet(customer_id=self.sender, current_balance=100),
                         UserWallet(customer_id=self.recipient, current_balance=0)])
@@ -97,9 +97,23 @@ class TransferTests(unittest.IsolatedAsyncioTestCase):
         async with self.sessions() as db:
             return await start(body or self.body, self.user, db)
 
+    async def test_new_transfer_stores_recipient_name_and_returns_creation_time(self):
+        with patch("aiohttp.ClientSession") as client:
+            result = await self.initiate()
+            client.assert_not_called()
+        async with self.sessions() as db:
+            row = (await db.execute(select(Transfer))).scalar_one()
+            self.assertEqual(row.recipient_name, "Ada Example")
+            details = await Processor.get_transfer_status(row.id, db, self.user)
+            self.assertEqual(details["id"], result["id"])
+            self.assertEqual(details["amount"], "12.34")
+            self.assertEqual(details["recipient_name"], "Ada Example")
+            self.assertEqual(details["created_at"], row.created_at.isoformat())
+            self.assertNotIn("recipient_id", details)
+
     def ai_event(self):
         return {"transfer_id": str(uuid4()), "idempotency_key": str(uuid4()),
-                "sender_id": str(self.sender), "recipient_id": str(self.recipient),
+                "sender_id": str(self.sender), "recipient_id": str(self.recipient), "recipient_name": "Ada Example",
                 "amount": "12.34", "otp": "012345"}
 
     async def initiate_ai(self, event):
@@ -115,6 +129,7 @@ class TransferTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(rows), 1)
             transfer = rows[0]
             self.assertEqual(transfer.status, "awaiting_otp")
+            self.assertEqual(transfer.recipient_name, "Ada Example")
             self.assertEqual(str(transfer.id), event["transfer_id"])
             self.assertEqual(transfer.otp_hash, hashlib.sha256(event["otp"].encode()).hexdigest())
             expiry = transfer.otp_expires_at
@@ -311,6 +326,67 @@ class TransferTests(unittest.IsolatedAsyncioTestCase):
                 "email": self.user["email"],
             }, db)
         self.assertEqual((await self.balances())[str(self.sender)], Decimal("87.66"))
+
+    async def test_cancelled_transfer_cannot_authorize(self):
+        transfer = await self.initiate()
+        async with self.sessions() as db:
+            result = await Processor.cancel_transfer(transfer["id"], self.user, db)
+            self.assertEqual(result["status"], "cancelled")
+        with self.assertRaises(HTTPException):
+            await self.authorize(transfer["id"])
+        self.assertEqual(await self.events("transfer.execute.requested"), [])
+
+    async def test_resend_is_rate_limited_and_preserves_attempt_count(self):
+        transfer = await self.initiate()
+        async with self.sessions() as db:
+            with self.assertRaises(HTTPException) as error:
+                await Processor.resend_transfer_otp(transfer["id"], self.user, db)
+            self.assertEqual(error.exception.status_code, 429)
+        async with self.sessions() as db:
+            row = await db.get(Transfer, transfer["id"])
+            row.otp_attempts = 2
+            row.otp_expires_at = datetime.now(timezone.utc) + timedelta(minutes=8)
+            await db.commit()
+        async with self.sessions() as db:
+            await Processor.resend_transfer_otp(transfer["id"], self.user, db)
+        events = await self.events("transfer.otp.requested")
+        self.assertEqual(len(events), 2)
+        async with self.sessions() as db:
+            row = await db.get(Transfer, transfer["id"])
+            self.assertEqual(row.otp_attempts, 2)
+            import hashlib
+            self.assertIn(row.otp_hash, [hashlib.sha256(e.payload["otp"].encode()).hexdigest() for e in events])
+
+    async def test_existing_registration_preserves_wallet_balance(self):
+        async with self.sessions() as db:
+            await Processor.create_buyer_wallet_from_event({"customer_id": str(self.recipient),
+                "name": "Test Recipient", "username": "recipient", "email": "recipient@example.com"}, db)
+        self.assertEqual((await self.balances())[str(self.recipient)], Decimal("0"))
+
+    async def test_delegated_read_token_cannot_transfer(self):
+        async with self.sessions() as db:
+            with self.assertRaises(HTTPException) as error:
+                await start(self.body, dict(self.user, act={"sub": "ai"}, scope="wallet:read"), db)
+            self.assertEqual(error.exception.status_code, 403)
+
+    async def test_transfer_context_migration_is_repeatable_and_preserves_balances(self):
+        import importlib.util
+        from pathlib import Path
+        from alembic.migration import MigrationContext
+        from alembic.operations import Operations
+        path = Path(__file__).parents[1] / "alembic/versions/20261227_transfer_directory.py"
+        spec = importlib.util.spec_from_file_location("directory_migration", path)
+        migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migration)
+        async with self.engine.begin() as conn:
+            await conn.execute(text(f'SET LOCAL search_path TO "{self.schema}"'))
+            await conn.execute(text("ALTER TABLE wallet_transfers DROP COLUMN conversation_id"))
+            def upgrade(connection):
+                with patch.object(migration, "op", Operations(MigrationContext.configure(connection))):
+                    migration.upgrade()
+                    migration.upgrade()
+            await conn.run_sync(upgrade)
+        self.assertEqual((await self.balances())[str(self.sender)], Decimal("100"))
 
 
 if __name__ == "__main__":

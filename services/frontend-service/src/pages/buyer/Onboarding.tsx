@@ -75,7 +75,7 @@ export default function Onboarding() {
     finally { lock.current = false; setBusy(false); }
   };
 
-  if (!draft) return <div className="mx-auto grid min-h-[70vh] max-w-md content-center gap-4 px-6 text-ink"><p role="status">{loadError || "Loading your preferences…"}</p>{loadError && <Button onClick={reload}>Try again</Button>}</div>;
+  if (!draft) return <div className="onboarding-page mx-auto grid min-h-[70vh] max-w-md content-center gap-4 px-6 text-ink"><p role="status">{loadError || "Loading your preferences…"}</p>{loadError && <Button onClick={reload}>Try again</Button>}</div>;
   const p = draft.preferences;
   return <div className="onboarding-page min-h-dvh bg-cream text-ink">
     <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8"><Logo /><ThemeToggle /></header>

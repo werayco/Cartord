@@ -98,8 +98,7 @@ app.include_router(seller_router)
 app.include_router(buyer_router)
 from app.routers.preferences import router as preferences_router
 app.include_router(preferences_router)
-from app.routers.manual_transfer import router as manual_transfer_router
-app.include_router(manual_transfer_router)
+
 
 app.include_router(admin_router)
 

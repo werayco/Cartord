@@ -15,3 +15,11 @@ async def start(body: StartTransfer, user=Depends(get_current_user), db: AsyncSe
 @router.post("/{transfer_id}/verify-otp")
 async def verify(transfer_id: UUID, body: VerifyOTP, user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     return await PaymentProcessorController.verify_transfer_otp(transfer_id, body, user, db)
+
+@router.post("/{transfer_id}/resend-otp")
+async def resend(transfer_id: UUID, user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await PaymentProcessorController.resend_transfer_otp(transfer_id, user, db)
+
+@router.post("/{transfer_id}/cancel")
+async def cancel(transfer_id: UUID, user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await PaymentProcessorController.cancel_transfer(transfer_id, user, db)

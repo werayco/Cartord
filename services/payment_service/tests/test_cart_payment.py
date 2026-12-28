@@ -35,6 +35,9 @@ class CartPaymentTests(unittest.IsolatedAsyncioTestCase):
         if legacy:
             event.pop("order_items")
             event.update(sku="A", quantity=3, unit_price=10.1, seller_id="seller-a")
+        else:
+            event.update(payment_id=str(uuid4()), customer_name="Ray")
+        self.event = event
         with patch.object(Processor, "increase_seller_wallet", new=AsyncMock()) as credit:
             await Processor.process_payment(event, db)
         return credit, db
@@ -46,6 +49,12 @@ class CartPaymentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len([r for r in self.rows if isinstance(r, Payment)]), 1)
         self.assertEqual([r for r in self.rows if isinstance(r, OutboxEvent)][0].event_type, "payment.succeeded")
         db.commit.assert_awaited_once()
+        payment = next(r for r in self.rows if isinstance(r, Payment))
+        receipt = next(r for r in self.rows if isinstance(r, OutboxEvent)).payload
+        self.assertEqual(str(payment.id), self.event["payment_id"])
+        self.assertEqual(receipt["payment_id"], self.event["payment_id"])
+        self.assertEqual(receipt["customer_name"], "Ray")
+        self.assertEqual(receipt["order_items"], self.event["order_items"])
 
     async def test_insufficient_balance_credits_no_sellers(self):
         credit, _ = await self.run_payment("10")
