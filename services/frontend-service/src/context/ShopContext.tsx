@@ -30,6 +30,7 @@ interface ShopValue {
   setQty: (sku: string, qty: number) => void;
   removeLine: (sku: string) => void;
   completeLine: (sku: string, order: LocalOrder) => void;
+  completeCheckout: (skus: string[], order: LocalOrder) => void;
   wishlist: Product[];
   toggleWish: (p: Product) => void;
   isWished: (sku: string) => boolean;
@@ -86,6 +87,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     [setCart, setOrders],
   );
 
+  const completeCheckout = useCallback(
+    (skus: string[], order: LocalOrder) => {
+      setCart((lines) => lines.filter((line) => !skus.includes(line.sku)));
+      setOrders((previous) => [order, ...previous.filter((item) => item.id !== order.id)].slice(0, 100));
+    },
+    [setCart, setOrders],
+  );
+
   const toggleWish = useCallback(
     (p: Product) =>
       setWishlist((w) => (w.some((x) => x.sku === p.sku) ? w.filter((x) => x.sku !== p.sku) : [p, ...w])),
@@ -106,6 +115,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setQty,
       removeLine,
       completeLine,
+      completeCheckout,
       wishlist,
       toggleWish,
       isWished: (sku) => wishlist.some((x) => x.sku === sku),
@@ -113,7 +123,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       pushRecent,
       orders,
     }),
-    [cart, wishlist, recent, orders, addToCart, setQty, removeLine, completeLine, toggleWish, pushRecent],
+    [cart, wishlist, recent, orders, addToCart, setQty, removeLine, completeLine, completeCheckout, toggleWish, pushRecent],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

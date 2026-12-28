@@ -14,18 +14,24 @@
 ![Redis](https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white)
 ![Elasticsearch](https://img.shields.io/badge/Elasticsearch-005571?style=flat-square&logo=elasticsearch&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+<br/>
+
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?style=flat-square&logo=kubernetes&logoColor=white)
 ![JWT](https://img.shields.io/badge/JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white)
 ![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white)
 ![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-000000?style=flat-square&logo=opentelemetry&logoColor=white)
+<br/>
+
 ![Kafka](https://img.shields.io/badge/Kafka-231F20?style=flat-square&logo=apachekafka&logoColor=white)
 ![Jaeger](https://img.shields.io/badge/Jaeger-66CFE3?style=flat-square&logo=jaeger&logoColor=white)
 ![Debezium](https://img.shields.io/badge/Debezium-EE3A43?style=flat-square&logoColor=white)
 ![GlitchTip](https://img.shields.io/badge/GlitchTip-8B5CF6?style=flat-square&logoColor=white)
 ![Saga Pattern](https://img.shields.io/badge/Saga_Pattern-6E56CF?style=flat-square&logoColor=white)
 ![Circuit Breaker](https://img.shields.io/badge/Circuit_Breaker-D97706?style=flat-square&logoColor=white)
+<br/>
+
 ![Microservices](https://img.shields.io/badge/Microservices-0EA5E9?style=flat-square&logoColor=white)
 ![Makefile](https://img.shields.io/badge/Makefile-427819?style=flat-square&logoColor=white)
 
@@ -65,6 +71,8 @@ An event-driven e-commerce ordering platform demonstrating resilient microservic
 Excalidraw overview: [view diagram](https://excalidraw.com/#json=VO1WdblZfp9knItQtbI-Q,IRz6M5c0A1t55nCuJuPqeA).
 
 ## Ordering Request Cycle
+
+Cart checkout creates one order ID for all items. See [cart checkout and migration notes](shared/docs/setups/cart-checkout.md) for the item format, retrieval endpoint, and deployment steps.
 
 ```mermaid
 flowchart LR
@@ -314,48 +322,65 @@ Rate limits: 5 attempts per enrollment, 5 attempts per account per 5 minutes on 
 
 # Running on Kubernetes
 
-## 1. Create secrets and install the umbrella chart
+## 1. Install the umbrella chart
 
-Create/update `cartord-secrets` from `shared/compose_files/.env.k8s` and install or upgrade via Helm:
+Run these commands from the repository root with your intended Kubernetes context selected:
 
-```bash
-make k8s-secret
-make k8s
-```
-
-Kubernetes uses an external S3-compatible bucket (MinIO is not deployed by the chart). Set `inventory-service.productImages.endpoint`, `publicEndpoint`, `bucket`, and `corsOrigins` in Helm values, and add `MINIO_ACCESS_KEY`/`MINIO_SECRET_KEY` to `cartord-secrets`. Kafka runs with a single broker (replication factor `1`).
-
-### Installing from the published Helm chart repo
-
-Subcharts under `k8s/charts/` are published to GitHub Releases by `.github/workflows/release-charts.yaml`, with the index hosted on GitHub Pages at `https://werayco.github.io/Cartord/`:
-
-```bash
+```powershell
+kubectl config current-context
 helm repo add cartord https://werayco.github.io/Cartord/
 helm repo update
-helm search repo cartord
-helm upgrade --install <release-name> cartord/<chart-name> -n cartord --create-namespace
+helm upgrade --install cartord cartord/cartord-k8s -n cartord --create-namespace -f ./k8s/values-dev.yaml
 ```
 
-Bump `version` in a subchart's `Chart.yaml` whenever updating it so `chart-releaser` publishes a new release and updates `index.yaml`.
+For production on EKS, replace `./k8s/values-dev.yaml` with `./k8s/value-prod.yaml`. Development enables local MinIO; production uses the configured S3 bucket. Helm automatically loads the chart's bundled `values.yaml` defaults.
 
-## 2. Initialize data, topics, and Debezium connectors
+The umbrella chart and individual service charts are published by `.github/workflows/release-charts.yaml`. Bump the relevant chart's `version` in `Chart.yaml` to publish changes as a new release.
 
-```bash
-make k8s-init
-kubectl get jobs -n cartord -w
+## 2. Create the application secret
+
+**After installing the release, create `cartord-secrets` before running the initialization jobs.** Populate your local `shared/compose_files/.env.k8s` with the database credentials, connection URLs, and other application settings for the target cluster, then run:
+
+```powershell
+kubectl create secret generic cartord-secrets -n cartord --from-env-file=shared/compose_files/.env.k8s --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-Wait for services and `debezium-connect` to roll out, then register connectors:
+Keep this credentials file out of Git. Pods that depend on the secret may remain in `CreateContainerConfigError` until it exists. You can also create the secret before installing; avoid adding `--wait` to a first install if the required secret does not yet exist.
 
-```bash
-for d in order-service inventory-service payment-service ai-service debezium-connect; do
-  kubectl rollout status deployment/$d -n cartord --timeout=5m
-done
-make k8s-debezium-register
-kubectl get jobs -n cartord -w
+## 3. Seed data and create Kafka topics
+
+Once PostgreSQL, Kafka, and MinIO are ready, create the local development initialization job:
+
+```powershell
+kubectl create -f k8s/jobs/seed-and-topics-local.yaml
+kubectl get jobs -n cartord
 ```
 
-Inspect Job output with `kubectl logs -n cartord job/<generated-job-name>`.
+This job creates Kafka topics and seeds inventory data using local MinIO and the `minio-credentials` Secret. For production on EKS, use `kubectl create -f k8s/jobs/seed-and-topics.yaml` instead; that manifest uses the configured S3 bucket and the `inventory-service` service account with AWS access.
+
+Use the generated job name printed by `kubectl create` to follow its logs and wait for completion:
+
+```powershell
+kubectl logs -n cartord -f job/<generated-job-name>
+kubectl wait -n cartord --for=condition=complete job/<generated-job-name> --timeout=10m
+```
+
+## 4. Register Debezium connectors
+
+After initialization completes, wait for the application services and Debezium Connect to be ready, then create the connector registration job:
+
+```powershell
+kubectl rollout status deployment/order-service -n cartord --timeout=5m
+kubectl rollout status deployment/inventory-service -n cartord --timeout=5m
+kubectl rollout status deployment/payment-service -n cartord --timeout=5m
+kubectl rollout status deployment/ai-service -n cartord --timeout=5m
+kubectl rollout status deployment/debezium-connect -n cartord --timeout=5m
+kubectl create -f k8s/jobs/debezium-register.yaml
+```
+
+Check this job's logs and completion using its generated name and the commands above. Both manifests use `generateName`, so use `kubectl create` to launch them. These jobs are separate from the Helm installation; installing the chart does not run them automatically.
+
+Make equivalents are `make k8s-secret`, `make k8s-init`, and `make k8s-debezium-register`. To install from the local chart source instead of the published repository, use `make k8s`.
 
 ---
 

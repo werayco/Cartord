@@ -235,7 +235,7 @@ class PaymentProcessorController:
 
         seller_id = order_event.get("seller_id")
 
-        if None in (order_id, sku, quantity, customer_id, unit_price, email):
+        if None in (order_id, customer_id, email) or (not order_event.get("order_items") and None in (sku, quantity, unit_price)):
             logger.error(
                 f"Malformed order event, missing required fields: {order_event}"
             )
@@ -252,7 +252,21 @@ class PaymentProcessorController:
             return
 
         try:
-            subtotal = unit_price * quantity
+            items = order_event.get("order_items") or [{
+                "sku": sku, "item_quantity": quantity,
+                "item_amount": str(Decimal(str(unit_price)) * quantity),
+                "seller_id": seller_id,
+            }]
+            subtotal = sum((Decimal(str(item["item_amount"])) for item in items), Decimal("0"))
+            if not subtotal.is_finite() or subtotal <= 0 or any(
+                Decimal(str(item["item_amount"])) <= 0 or item["item_quantity"] <= 0 for item in items
+            ):
+                raise ValueError("Order amounts and quantities must be positive")
+            seller_totals = {}
+            for item in items:
+                if item.get("seller_id"):
+                    key = str(item["seller_id"])
+                    seller_totals[key] = seller_totals.get(key, Decimal("0")) + Decimal(str(item["item_amount"]))
 
             wallet = (
                 await db.execute(
@@ -271,18 +285,10 @@ class PaymentProcessorController:
 
                 logger.info(f"Payment for order {order_id} is successful.")
 
-                if seller_id:
+                # Lock seller wallets in a stable order for multi-seller checkouts.
+                for recipient in sorted(seller_totals):
                     await PaymentProcessorController.increase_seller_wallet(
-                        seller_id, subtotal, db
-                    )
-
-                    logger.info(
-                        f"Seller wallet for {seller_id} increased by {subtotal}."
-                    )
-
-                else:
-                    logger.info(
-                        f"Order {order_id} has no seller_id, skipping seller wallet credit."
+                        recipient, seller_totals[recipient], db
                     )
 
             else:

@@ -10,7 +10,7 @@ import { EmptyState, InlineSuccess } from "../../components/ui/feedback";
 import { money } from "../../lib/format";
 
 export default function Cart() {
-  const { cart, cartTotal, setQty, removeLine, completeLine } = useShop();
+  const { cart, cartTotal, setQty, removeLine, completeCheckout } = useShop();
   const [placing, setPlacing] = useState(false);
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<number>(0);
@@ -20,22 +20,24 @@ export default function Cart() {
     setDone(0);
     const errors: Record<string, string> = {};
     let placed = 0;
-    for (const line of [...cart]) {
-      try {
-        const [result] = await ordersApi.place(line.key, line.sku, line.quantity);
-        if (!result) throw new Error("The order service returned no order result.");
-        completeLine(line.sku, {
-          id: result.order_id,
-          sku: line.sku,
-          name: line.name,
-          quantity: result.quantity,
-          total: result.quantity * result.unit_price,
-          placedAt: new Date().toISOString(),
-        });
-        placed += 1;
-      } catch (e) {
-        errors[line.sku] = errorMessage(e);
-      }
+    const lines = [...cart];
+    if (!lines.length) { setPlacing(false); return; }
+    try {
+      // Cart-line keys persist across reloads; quantities distinguish changed carts.
+      const key = `cart-${lines.map((line) => `${line.key}:${line.quantity}`).sort().join("|")}`;
+      const [result] = await ordersApi.place(key, lines.map(({ sku, quantity }) => ({ sku, quantity })));
+      if (!result) throw new Error("The order service returned no order result.");
+      completeCheckout(lines.map((line) => line.sku), {
+        id: result.order_id,
+        sku: lines[0].sku,
+        name: result.order_items.map((item) => item.item_name).join(", "),
+        quantity: result.quantity,
+        total: result.total_amount,
+        placedAt: new Date().toISOString(),
+      });
+      placed = 1;
+    } catch (e) {
+      for (const line of lines) errors[line.sku] = errorMessage(e);
     }
     setLineErrors(errors);
     setDone(placed);
@@ -84,7 +86,7 @@ export default function Cart() {
           <div className="flex items-center justify-between text-sm"><span className="text-ink/60">Subtotal</span><span className="font-semibold">{money(cartTotal)}</span></div>
           <div className="flex items-center justify-between border-t border-ink/5 pt-4"><span className="font-bold">Total</span><span className="text-xl font-extrabold">{money(cartTotal)}</span></div>
           <Button size="lg" className="w-full" loading={placing} onClick={checkout}>Place order</Button>
-          <p className="text-xs text-ink/55">Each item is placed as its own order and paid from your wallet. Stock and price are confirmed by the order service.</p>
+          <p className="text-xs text-ink/55">All cart items share one order ID and are paid together from your wallet. Stock and price are confirmed by the order service.</p>
           {done > 0 && <InlineSuccess message={`${done} order${done === 1 ? "" : "s"} placed.`} />}
         </aside>
       </div>

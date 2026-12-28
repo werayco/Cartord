@@ -1,31 +1,31 @@
 dependencies:
 - name: ai-service
   repository: file://charts/ai-service
-  version: 0.1.0
+  version: 0.1.5
 - name: auth-service
   repository: file://charts/auth-service
-  version: 0.1.0
+  version: 0.1.5
 - name: inventory-service
   repository: file://charts/inventory-service
-  version: 0.1.0
+  version: 0.1.5
 - name: notification-service
   repository: file://charts/notification-service
-  version: 0.1.0
+  version: 0.1.5
 - name: order-service
   repository: file://charts/order-service
-  version: 0.1.0
+  version: 0.1.5
 - name: payment-service
   repository: file://charts/payment-service
-  version: 0.1.0
+  version: 0.1.5
 - name: search-service
   repository: file://charts/search-service
-  version: 0.1.0
+  version: 0.1.5
 - name: frontend-service
   repository: file://charts/frontend-service
-  version: 0.1.0
+  version: 0.1.5
 - name: postgres
   repository: file://charts/postgres
-  version: 0.1.0
+  version: 0.1.5
 - name: redis
   repository: oci://registry-1.docker.io/bitnamicharts
   version: 18.19.4
@@ -55,9 +55,9 @@ dependencies:
   version: 13.2.7
 - name: debezium-connect
   repository: file://charts/debezium-connect
-  version: 0.1.0
+  version: 0.1.5
 - name: minio
   repository: file://charts/minio
-  version: 0.1.0
-digest: sha256:9303efeb2ae14f318ec025e7041d88ea1a14e6a3617928dd828bd48bddaf3ff1
-generated: "2026-12-26T12:56:49.4771029+01:00"
+  version: 0.1.5
+digest: sha256:c70673bc6b9e1387e410e5e27f63bd1448a212817301b3321cae03e66dbeb67b
+generated: "2026-12-28T10:15:40.1168353+01:00"
