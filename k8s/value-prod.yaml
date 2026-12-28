@@ -40,6 +40,10 @@ auth-service:
         name: cartord-secrets
   - name: PAYMENT_BASE_URL
     value: http://payment-service:9005/api/v1
+  - name: GOOGLE_REDIRECT_URI
+    value: https://auth.devrayco.name.ng/api/v1/auth/google/callback
+  - name: FRONTEND_BASE_URL
+    value: https://cartord.devrayco.name.ng
   - name: PROFILE_PICTURE_S3_BUCKET
     value: cartord-product-images-devrayco
   - name: PROFILE_PICTURE_S3_REGION
