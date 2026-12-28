@@ -41,6 +41,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // The OAuth callback saves a new session and immediately navigates away.
+    // A profile request here can be aborted by that navigation, and its error
+    // handler would erase the freshly saved session before /shop loads.
+    if (window.location.pathname === "/auth/google/callback") return;
     if (tokenStore.get().access) {
       loadUser().catch(() => logout());
     }
