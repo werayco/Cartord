@@ -1,5 +1,10 @@
 # Production configuration: existing EKS, S3, and monitoring settings.
+# CI pins the eight application image tags below to the successfully built commit SHA.
+# These image settings override child chart defaults; latest is the initial fallback.
 ai-service:
+  image:
+    tag: "latest"
+    pullPolicy: Always
   ingress:
     annotations:
       alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
@@ -18,6 +23,9 @@ ai-service:
       - path: /
         pathType: Prefix
 auth-service:
+  image:
+    tag: "latest"
+    pullPolicy: Always
   env:
   - name: OTEL_SERVICE_NAME
     value: auth_service
@@ -84,6 +92,9 @@ elasticsearch:
   secret:
     enabled: false
 frontend-service:
+  image:
+    tag: "latest"
+    pullPolicy: Always
   env:
   - name: VITE_AUTH_SERVICE_URL
     value: https://auth.devrayco.name.ng
@@ -222,6 +233,7 @@ grafana:
     value: monitoring
 inventory-service:
   image:
+    tag: "latest"
     pullPolicy: Always
   ingress:
     annotations:
@@ -330,6 +342,9 @@ kafka:
 minio:
   enabled: false
 notification-service:
+  image:
+    tag: "latest"
+    pullPolicy: Always
   ingress:
     annotations:
       alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
@@ -352,6 +367,9 @@ opentelemetry-operator:
       enabled: false
   enabled: false
 order-service:
+  image:
+    tag: "latest"
+    pullPolicy: Always
   ingress:
     annotations:
       alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
@@ -452,6 +470,9 @@ otel-collector:
     operator: Equal
     value: monitoring
 payment-service:
+  image:
+    tag: "latest"
+    pullPolicy: Always
   ingress:
     annotations:
       alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
@@ -548,6 +569,9 @@ redis:
       registry: docker.io/bitnamilegacy
       repository: os-shell
 search-service:
+  image:
+    tag: "latest"
+    pullPolicy: Always
   ingress:
     annotations:
       alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
