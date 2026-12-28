@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: helm-chart-releases
+  cancel-in-progress: false
+
 jobs:
   release:
     name: Package and Publish Helm Charts
@@ -63,6 +67,9 @@ jobs:
           repo="${GITHUB_REPOSITORY#*/}"
           # Avoid v1.7.0's unbound latest_tag output in skip_packaging mode.
           cr upload --owner "$owner" --git-repo "$repo" --commit "$GITHUB_SHA" --skip-existing
+          # The subchart publisher pushes via a URL, leaving origin/gh-pages stale.
+          # Refresh it before cr edits index.yaml and then pulls in its worktree.
+          git fetch origin refs/heads/gh-pages:refs/remotes/origin/gh-pages
           rm -rf .cr-index
           mkdir -p .cr-index
           cr index --owner "$owner" --git-repo "$repo" --push

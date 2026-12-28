@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from typing import Any
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 
 import aiohttp
@@ -19,7 +19,7 @@ from app.core.logging import logger
 
 from app.core.schemas import OrderPayload, OrderStatus
 
-from app.core.utils import commit_inventory, update_inventory
+from app.core.utils import commit_inventory, update_inventory, get_customer_name
 
 from app.models.order import Order
 
@@ -40,9 +40,10 @@ class OrderController:
         user_id = current_user.get("id")
 
         email = current_user.get("email")
+        customer_name = await get_customer_name(current_user)
 
         operation = partial(
-            OrderController.create_orders, payload, str(user_id), email, db
+            OrderController.create_orders, payload, str(user_id), email, db, customer_name
         )
 
         logger.info(
@@ -61,7 +62,7 @@ class OrderController:
 
     @staticmethod
     async def create_orders(
-        payload: list[OrderPayload], user_id: str, email: str, db: AsyncSession
+        payload: list[OrderPayload], user_id: str, email: str, db: AsyncSession, customer_name: str | None = None
     ) -> list[dict[str, Any]]:
 
         if not payload:
@@ -101,6 +102,7 @@ class OrderController:
             await db.flush()
             response = {
                 "order_id": str(order_entry.id),
+                "payment_id": str(uuid4()),
                 "sku": order_entry.sku,
                 "quantity": order_entry.quantity,
                 "unit_price": float(order_entry.unit_price) if single else None,
@@ -111,7 +113,7 @@ class OrderController:
             db.add(OutboxEvent(
                 event_type="order.created",
                 aggregate_id=str(order_entry.id),
-                payload={**response, "customer_id": user_id, "email": email},
+                payload={**response, "customer_id": user_id, "email": email, "customer_name": customer_name},
             ))
             await db.commit()
             committed = True

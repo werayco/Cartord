@@ -13,7 +13,7 @@ from app.core.schemas import (
     ProfileUpdateRequest,
 )
 
-from app.core.utils import get_tokens, hash_password, verify_password
+from app.core.utils import get_tokens, hash_password, verify_password, invalidate_recipient_cache
 
 from app.models.buyer import Buyer
 from app.models.user_preferences import UserPreferences
@@ -68,6 +68,7 @@ class BuyerController:
                     "customer_id": str(buyer_data.id),
                     "email": buyer_data.email,
                     "username": buyer_data.username,
+                    "name": buyer_data.name,
                 },
             )
         )
@@ -75,6 +76,8 @@ class BuyerController:
         await request_verification(buyer_data, "buyer", db)
 
         await db.commit()
+
+        await invalidate_recipient_cache()
 
         await db.refresh(buyer_data)
 
@@ -141,6 +144,8 @@ class BuyerController:
 
         await db.commit()
 
+        await invalidate_recipient_cache()
+
         await db.refresh(current_user)
 
         return {"response": "Update successful"}
@@ -159,6 +164,8 @@ class BuyerController:
         await db.delete(current_user)
 
         await db.commit()
+
+        await invalidate_recipient_cache()
 
         return {"response": "Account deleted successfully"}
 

@@ -1,23 +1,12 @@
 from fastapi import status
-
 from fastapi.exceptions import HTTPException
-
 from sqlalchemy import select
-
-from datetime import datetime, timedelta, timezone
-
-import hashlib
 from decimal import Decimal
-
-
+from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
-
-
 from app.core.logging import logger
-
 from app.core.schemas import PaymentStatus, Roles
-
 from app.models import (
     OutboxEvent,
     Payment,
@@ -27,126 +16,61 @@ from app.models import (
 )
 
 
-class PaymentProcessorController:
+from app.controllers.transfer_controller import TransferController
+
+
+def transfer_details(transfers):
+    return [{
+        "id": str(transfer.id),
+        "status": transfer.status,
+        "amount": str(transfer.amount),
+        "recipient_name": transfer.recipient_name,
+        "created_at": transfer.created_at.isoformat(),
+    } for transfer in transfers]
+
+
+class PaymentProcessorController(TransferController):
     @staticmethod
-    async def process_transfer_request(event: dict, db: AsyncSession):
-
-        existing = (
-            await db.execute(
-                select(Transfer).where(
-                    Transfer.idempotency_key == event["idempotency_key"]
-                )
-            )
-        ).scalar_one_or_none()
-
-        if existing:
-            return
-
-        otp = event.get("otp")
-        if not otp or not str(otp).isdigit() or len(str(otp)) != 6:
-            raise ValueError("transfer.initiate.requested requires a valid OTP")
-        otp = str(otp)
-        amount = Decimal(str(event["amount"]))
-        if not amount.is_finite() or amount <= 0 or amount > 1000000: # issue #1: arbitrary upper limit for transfer amount
-            raise ValueError("Invalid transfer amount")
-        if str(event["sender_id"]) == str(event["recipient_id"]):
-            raise ValueError("Self transfers are not allowed")
-
-        transfer = Transfer(
-            id=event["transfer_id"],
-            idempotency_key=event["idempotency_key"],
-            sender_id=event["sender_id"],
-            recipient_id=event["recipient_id"],
-            amount=amount,
-            status="pending",
-            otp_hash=hashlib.sha256(otp.encode()).hexdigest(),
-            otp_expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
-        )
-        db.add(transfer)
-        await db.commit()
+    async def get_payment_status(payment_id: UUID, db: AsyncSession, current_user: dict):
+        payment = (await db.execute(select(Payment).where(
+            Payment.id == payment_id,
+            Payment.customer_id == current_user["id"],
+        ))).scalar_one_or_none()
+        if payment is None:
+            raise HTTPException(status_code=404, detail="Payment not found")
+        return {
+            "payment_id": str(payment.id),
+            "order_id": str(payment.order_id),
+            "status": payment.status.value,
+            "amount": str(payment.subtotal),
+            "created_at": payment.created_at.isoformat(),
+        }
 
     @staticmethod
-    async def process_transfer_confirmation(event: dict, db: AsyncSession):
-        transfer = (
-            await db.execute(
-                select(Transfer)
-                .where(Transfer.id == event["transfer_id"])
-                .with_for_update()
-            )
-        ).scalar_one_or_none()
+    async def get_transfer_history(db: AsyncSession, current_user: dict, limit: int = 20, offset: int = 0):
+        transfers = (await db.execute(
+            select(Transfer)
+            .where(Transfer.sender_id == current_user["id"])
+            .order_by(Transfer.created_at.desc(), Transfer.id.desc())
+            .offset(offset)
+            .limit(limit + 1)
+        )).scalars().all()
+        return {
+            "transfers": transfer_details(transfers[:limit]),
+            "limit": limit,
+            "offset": offset,
+            "has_more": len(transfers) > limit,
+        }
 
-        if not transfer or transfer.status != "pending":
-            return
-        if str(event.get("sender_id")) != str(transfer.sender_id):
-            raise ValueError("Transfer sender mismatch")
-
-        if (
-            not transfer.otp_expires_at
-            or transfer.otp_expires_at < datetime.now(timezone.utc)
-            or hashlib.sha256(event["otp"].encode()).hexdigest() != transfer.otp_hash
-        ):
-            transfer.status = "failed"
-            db.add(OutboxEvent(event_type="transfer.failed", aggregate_id=str(transfer.id), payload={"transfer_id": str(transfer.id), "conversation_id": event.get("conversation_id"), "reason": "OTP invalid or expired"}))
-            await db.commit()
-            return
-
-        sender = (
-            await db.execute(
-                select(UserWallet)
-                .where(UserWallet.customer_id == transfer.sender_id)
-                .with_for_update()
-            )
-        ).scalar_one_or_none()
-
-        recipient = (
-            await db.execute(
-                select(UserWallet)
-                .where(UserWallet.customer_id == transfer.recipient_id)
-                .with_for_update()
-            )
-        ).scalar_one_or_none()
-
-        if not sender or not recipient or sender.current_balance < transfer.amount:
-            transfer.status = "failed"
-
-            db.add(
-                OutboxEvent(
-                    event_type="transfer.failed",
-                    aggregate_id=str(transfer.id),
-                    payload={
-                        "transfer_id": str(transfer.id),
-                        "conversation_id": event.get("conversation_id"),
-                        "reason": "Insufficient funds or wallet unavailable. No money was moved.",
-                    },
-                )
-            )
-
-            await db.commit()
-
-            return
-
-        sender.current_balance -= transfer.amount
-
-        recipient.current_balance += transfer.amount
-
-        transfer.status = "completed"
-
-        db.add(
-            OutboxEvent(
-                event_type="transfer.completed",
-                aggregate_id=str(transfer.id),
-                payload={
-                    "transfer_id": str(transfer.id),
-                    "conversation_id": event.get("conversation_id"),
-                    "sender_id": str(transfer.sender_id),
-                    "recipient_id": str(transfer.recipient_id),
-                    "amount": str(transfer.amount),
-                    "reference": str(transfer.id),
-                },
-            )
-        )
-
-        await db.commit()
+    @staticmethod
+    async def get_transfer_status(transfer_id: UUID, db: AsyncSession, current_user: dict):
+        transfer = (await db.execute(select(Transfer).where(
+            Transfer.id == transfer_id,
+            Transfer.sender_id == current_user["id"],
+        ))).scalar_one_or_none()
+        if transfer is None:
+            raise HTTPException(status_code=404, detail="Transfer not found")
+        return transfer_details([transfer])[0]
 
     @staticmethod
     async def create_buyer_wallet_from_event(event: dict, db: AsyncSession):
@@ -167,8 +91,6 @@ class PaymentProcessorController:
         ).scalar_one_or_none()
 
         if existing:
-            logger.info(f"Buyer wallet for {customer_id} already exists, skipping")
-
             return
 
         try:
@@ -301,6 +223,7 @@ class PaymentProcessorController:
                 )
 
             payment = Payment(
+                **({"id": UUID(order_event["payment_id"])} if order_event.get("payment_id") else {}),
                 customer_id=customer_id,
                 order_id=order_id,
                 sku=sku,
@@ -323,6 +246,8 @@ class PaymentProcessorController:
                         "subtotal": float(subtotal),
                         "status": status.value,
                         "email": email,
+                        "customer_name": order_event.get("customer_name"),
+                        "order_items": items,
                         "seller_id": seller_id,
                     },
                 )

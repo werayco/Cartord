@@ -26,7 +26,7 @@ from app.core.schemas import (
     LLMApiKeyRequest,
 )
 
-from app.core.utils import cache_refresh_tokens, get_current_user_dep
+from app.core.utils import cache_refresh_tokens, get_current_user_dep, find_recipients
 
 from app.db.session import get_db
 
@@ -47,22 +47,14 @@ from app.services.email_verification import request_verification, verify_email
 buyer_router = APIRouter(prefix="/api/v1/auth/buyer", tags=["auth"])
 
 
-@buyer_router.get("/recipient")
-async def find_recipient(
-    query: str = Query(..., min_length=1),
+@buyer_router.get("/recipients")
+async def recipients(
+    query: str = Query(..., min_length=1, max_length=255),
     current_user: Buyer = Depends(get_current_user_dep(Buyer)),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(
-        select(Buyer).where(
-            Buyer.id != current_user.id,
-            or_(Buyer.username == query, Buyer.email == query),
-        )
-    )
-    buyer = result.scalar_one_or_none()
-    if buyer is None:
-        raise HTTPException(status_code=404, detail="Recipient does not exist")
-    return {"id": str(buyer.id), "name": buyer.name, "username": buyer.username, "email": buyer.email}
+    return {"response": await find_recipients(query, current_user.id, db)}
+
 
 @buyer_router.put("/profile/llm-api-key")
 async def save_llm_api_key(
@@ -187,31 +179,7 @@ async def search_buyers(
 ):
     """Find transfer recipients by name, username, or email."""
 
-    pattern = f"%{name.strip()}%"
-
-    result = await db.execute(
-        select(Buyer)
-        .where(
-            or_(
-                Buyer.name.ilike(pattern),
-                Buyer.username.ilike(pattern),
-                Buyer.email.ilike(pattern),
-            )
-        )
-        .limit(limit)
-    )
-
-    return {
-        "users": [
-            {
-                "id": str(buyer.id),
-                "full_name": buyer.name,
-                "username": buyer.username,
-                "email": buyer.email,
-            }
-            for buyer in result.scalars().all()
-        ]
-    }
+    return {"users": await find_recipients(name, current_user.id, db, exact=False, limit=limit)}
 
 
 @buyer_router.post("/change-password")

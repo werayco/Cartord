@@ -48,7 +48,6 @@ export const authApi = {
     return normalizeUser(await request("auth", `${base}/${seg(role)}/me`));
   },
 
-  findRecipient: (query: string) => request("auth", `${base}/buyer/recipient`, { query }),
 
   updateBuyer: (patch: Partial<Pick<SessionUser, "name" | "email" | "username" | "shipping_address" | "phone_number" | "profile_picture_url">>) =>
     request("auth", `${base}/buyer/update`, { method: "PATCH", body: patch }),

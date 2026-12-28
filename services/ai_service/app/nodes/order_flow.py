@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.logging import logger
 from app.core.schemas import OrderSlots
 from app.core.utils import _image_url, _order_summary, _price, _product_choices
+from app.core.utils import guard_interrupt_reply
 from app.services.agent_state import AgentState
 from app.services.agent_tools import call_service, fetch_item_details
 from app.services.llm_factory import get_chat_model
@@ -66,6 +67,10 @@ async def collect_order_details(
     answer = interrupt(
         {"question": f"Sure, could you tell me {' and '.join(missing)}?"}
     )
+
+    stopped = await guard_interrupt_reply(answer, "; ".join(missing), config)
+    if stopped:
+        return stopped
 
     if isinstance(answer, str) and answer.strip().lower() in CANCEL_WORDS:
         return Command(
@@ -187,6 +192,11 @@ async def validate_item(
                 "card": _product_choices(items),
             }
         )
+
+        stopped = await guard_interrupt_reply(answer,
+            "Choose a product by its number, or cancel. Options: " + str([item["name"] for item in items]), kind="choice")
+        if stopped:
+            return stopped
 
         if isinstance(answer, str) and answer.strip().lower() in CANCEL_WORDS:
             return Command(
@@ -325,8 +335,15 @@ async def confirm_order(
         }
     )
 
+    stopped = await guard_interrupt_reply(answer, "Confirm whether to place this order: yes or no", kind="confirmation")
+    if stopped:
+        return stopped
+
     if isinstance(answer, str) and answer.strip().lower() in CONFIRM_WORDS:
         return Command(goto="place_order")
+
+    if str(answer).strip().lower() not in CANCEL_WORDS:
+        return Command(goto="confirm_order", update={"messages": [AIMessage(content="Please reply yes to place the order, or no to cancel.")]})
 
     return Command(
         goto=END,
@@ -403,6 +420,10 @@ async def place_order_node(state: AgentState) -> Command[Literal["__end__"]]:
 
     else:
         message = f"Done! I've placed your order for {draft['quantity']} x {draft.get('product_name', draft['sku'])}."
+        if result.get("order_id"):
+            message += f"\n\nOrder ID: {result['order_id']}"
+        if result.get("payment_id"):
+            message += f"\nPayment ID: {result['payment_id']}\n\nPayment is processing. You'll receive an email with the result."
 
     return Command(
         goto=END, update={"order_draft": {}, "messages": [AIMessage(content=message)]}

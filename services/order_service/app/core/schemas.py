@@ -19,6 +19,7 @@ class OrderItemResponse(BaseModel):
 
 class OrderResponse(BaseModel):
     order_id: str
+    payment_id: str | None = None
 
     quantity: int
 

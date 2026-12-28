@@ -1,7 +1,5 @@
 import re
-from decimal import Decimal, InvalidOperation
-from typing import Any, Literal
-from urllib.parse import urlencode
+from decimal import Decimal
 from uuid import uuid4
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -12,157 +10,31 @@ from langgraph.types import Command, interrupt
 
 from app.core.config import settings
 from app.core.schemas import TransferSlots
+from app.core.utils import (
+    guard_interrupt_reply,
+    cancelled,
+    extract_transfer_otp,
+    is_cancel,
+    mask_email,
+    parse_amount,
+    payment_transfer,
+    response_list,
+)
 from app.services.agent_state import AgentState
 from app.services.agent_tools import call_service
-from app.services.outbox import enqueue_ai_event
-from app.services.otp_generator import generate_transfer_otp, verify_transfer_otp
 from app.services.llm_factory import get_chat_model
 from app.services.llm_observability import ainvoke_with_metrics
 
 
-CANCEL_WORDS = {
-    "cancel",
-    "stop",
-    "abort",
-    "skip",
-    "never mind",
-    "nevermind",
-    "no thanks",
-    "dont worry",
-    "do not worry",
-    "forget it",
-    "leave it",
-    "drop it",
-    "no",
-    "nope",
-}
-
-CONFIRM_WORDS = {
-    "yes",
-    "y",
-    "confirm",
-    "yeah",
-    "yep",
-    "sure",
-    "go ahead",
-    "do it",
-}
-
 MAX_NAME_ATTEMPTS = 3
 MAX_OTP_ATTEMPTS = 3
-MAX_TRANSFER_AMOUNT = Decimal("5000000")
+MAX_TRANSFER_AMOUNT = Decimal("1000000")
 
 slot_llm = get_chat_model(
     "slot",
     temperature=0,
     max_tokens=512,
 ).with_structured_output(TransferSlots, method="json_mode")
-
-
-def mask_email(email: str) -> str:
-    try:
-        local, domain = email.split("@", 1)
-        return f"{local[:1]}***@{domain[:1]}***{domain[domain.rfind('.') :]}"
-
-    except ValueError:
-        return "***"
-
-
-def parse_amount(value: str) -> Decimal | None:
-    cleaned = re.sub(r"[^\d.]", "", value.replace(",", ""))
-
-    if not cleaned or cleaned.count(".") > 1:
-        return None
-
-    try:
-        amount = Decimal(cleaned).quantize(Decimal("0.01"))
-    except InvalidOperation:
-        return None
-
-    if amount <= 0:
-        return None
-
-    return amount
-
-
-def is_cancel(value: str) -> bool:
-    normalized = re.sub(r"[^a-z0-9\s]", "", value.lower())
-    normalized = " ".join(normalized.split())
-
-    if normalized in CANCEL_WORDS:
-        return True
-
-    if normalized.startswith(("okay ", "ok ", "alright ", "oh ", "ah ")):
-        return normalized.split(" ", 1)[1] in CANCEL_WORDS
-
-    return False
-
-
-def response_dict(result: Any) -> dict:
-    if isinstance(result, dict) and isinstance(result.get("response"), dict):
-        return result["response"]
-
-    return result if isinstance(result, dict) else {}
-
-
-def response_list(result: Any) -> list[dict]:
-    if isinstance(result, list):
-        return result
-
-    if isinstance(result, dict):
-        return result.get("response") or result.get("users") or []
-
-    return []
-
-
-def error_code(result: Any) -> str:
-    if not isinstance(result, dict):
-        return ""
-
-    detail = result.get("detail")
-
-    if isinstance(detail, dict):
-        return str(detail.get("code", ""))
-
-    return str(result.get("code", ""))
-
-
-def cancelled(
-    message: str = "No problem, I've cancelled that transfer. No money was moved.",
-) -> Command:
-    return Command(
-        goto=END,
-        update={
-            "intent": "general",
-            "transfer_draft": {},
-            "messages": [AIMessage(content=message)],
-        },
-    )
-
-
-def route_to_general(text: str) -> Command:
-    return Command(
-        goto="general_agent",
-        update={
-            "intent": "general",
-            "transfer_draft": {},
-            "messages": [HumanMessage(content=text)],
-        },
-    )
-
-
-def recipient_choices(users: list[dict]) -> dict:
-    return {
-        "kind": "recipient_choices",
-        "options": [
-            {
-                "index": index,
-                "name": user.get("full_name") or user.get("name", ""),
-                "email": mask_email(user.get("email", "")),
-            }
-            for index, user in enumerate(users, 1)
-        ],
-    }
 
 
 async def collect_transfer_details(
@@ -203,6 +75,10 @@ async def collect_transfer_details(
     )
 
     answer = interrupt({"question": prompt})
+
+    stopped = await guard_interrupt_reply(answer, prompt, config)
+    if stopped:
+        return stopped
 
     text = str(answer).strip()
 
@@ -246,7 +122,9 @@ async def collect_transfer_details(
             draft["amount"] = text
 
         if not slots.recipient_name and not slots.amount and not parse_amount(text):
-            return route_to_general(text)
+            return Command(goto="collect_transfer_details", update={
+                "transfer_draft": {**draft, "prompt": "Please provide the recipient or transfer amount requested."},
+            })
 
     return Command(
         goto="collect_transfer_details",
@@ -267,17 +145,14 @@ async def validate_recipient(state: AgentState) -> Command:
     query = str(draft.get("recipient_query", "")).strip()
     attempts = int(draft.get("name_attempts", 0)) + 1
 
-    url = (
-        f"{settings.AUTH_BASE_URL}/api/v1/auth/buyer/search?"
-        f"{urlencode({'name': query, 'limit': 5})}"
-    )
+    auth_base = settings.AUTH_BASE_URL.rstrip("/")
+    if not auth_base.endswith("/api/v1"):
+        auth_base += "/api/v1"
+    result = await call_service("GET", auth_base + "/auth/buyer/recipients",
+                                state["user_id"], "users:read", params={"query": query})
 
-    result = await call_service(
-        "GET",
-        url,
-        state["user_id"],
-        "users:read",
-    )
+    if result.get("error"):
+        return cancelled("Recipient lookup is unavailable. Please try again shortly.")
 
     users = [
         user
@@ -304,6 +179,10 @@ async def validate_recipient(state: AgentState) -> Command:
             update={"transfer_draft": draft},
         )
 
+    if len(users) > 1:
+        draft.pop("recipient_query", None)
+        draft["prompt"] = "More than one person has that name. Please enter their exact username or email."
+        return Command(goto="collect_transfer_details", update={"transfer_draft": draft})
     selected = users[0]
     draft["name_attempts"] = attempts
     draft["recipient"] = {
@@ -357,31 +236,26 @@ async def request_transfer_otp(state: AgentState) -> Command:
     )
     draft = dict(state.get("transfer_draft") or {})
 
-    transfer_id = draft.setdefault("transfer_id", str(uuid4()))
-    otp = await generate_transfer_otp(transfer_id)
-    await enqueue_ai_event(
-        "transfer.initiate.requested",
-        state,
-        {
-            "transfer_id": transfer_id,
-            "idempotency_key": draft["idempotency_key"],
-            "sender_id": str(state["user_id"]),
-            "recipient_id": draft["recipient"]["id"],
-            "amount": draft["amount"],
-            "otp": otp,
-        },
-    )
-    await enqueue_ai_event(
-        "transfer.otp.requested",
-        state,
-        {"transfer_id": transfer_id, "user_email": state["user_email"], "otp": otp},
-    )
+    draft.setdefault("idempotency_key", str(uuid4()))
+    result = await payment_transfer(state, "POST", payload={
+        "recipient_id": draft["recipient"]["id"], "amount": draft["amount"],
+        "recipient_name": draft["recipient"].get("full_name") or draft["recipient"].get("name"),
+        "idempotency_key": draft["idempotency_key"],
+        "conversation_id": str(state["conversation_id"]),
+    })
+
+    if result.get("error"):
+        return Command(goto=END, update={"transfer_draft": draft, "messages": [AIMessage(
+            content="I couldn't confirm the transfer request. Please try again; I'll keep the same request reference.")]})
+
+    draft["transfer_id"] = result["id"]
     draft["otp_attempts"] = 0
 
     return Command(
         goto="confirm_transfer",
         update={"transfer_draft": draft},
     )
+
 
 async def confirm_transfer(state: AgentState) -> Command:
     writer = get_stream_writer()
@@ -412,57 +286,42 @@ async def confirm_transfer(state: AgentState) -> Command:
             ],
         }
     )
+    stopped = await guard_interrupt_reply(answer, "A six-digit transfer OTP, or cancel/resend", kind="otp")
+    if stopped:
+        return stopped
     otp = str(answer).strip()
-    transfer_url = f"{settings.PAYMENT_BASE_URL}/transfers/{draft['transfer_id']}"
+    path = f"/{draft['transfer_id']}"
     if is_cancel(otp):
-        await enqueue_ai_event(
-            "transfer.cancel.requested",
-            state,
-            {"transfer_id": draft["transfer_id"], "sender_id": str(state["user_id"])},
-        )
-
+        result = await payment_transfer(state, "POST", path + "/cancel")
+        if result.get("error"):
+            return cancelled("I couldn't confirm cancellation. Check the transfer status before starting another transfer.")
         return cancelled()
 
     if otp.lower() == "resend":
-        await enqueue_ai_event(
-            "transfer.otp.resend.requested",
-            state,
-            {"transfer_id": draft["transfer_id"], "sender_id": str(state["user_id"])},
-        )
-        message = "I've requested a new OTP to be sent to your email."
-        return Command(
-            goto="confirm_transfer",
-            update={
-                "transfer_draft": draft,
-                "messages": [AIMessage(content=message)],
-            },
-        )
-    if not re.fullmatch(r"\d{4,8}", otp):
-        await enqueue_ai_event(
-            "transfer.cancel.requested",
-            state,
-            {"transfer_id": draft["transfer_id"], "sender_id": str(state["user_id"])},
-        )
-        return route_to_general(otp)
+        result = await payment_transfer(state, "POST", path + "/resend-otp")
+        message = ("I couldn't resend the OTP yet. Wait a minute and try again."
+                   if result.get("error") else "I've queued a new OTP email.")
+        return Command(goto="confirm_transfer", update={"transfer_draft": draft,
+                       "messages": [AIMessage(content=message)]})
 
-    if not await verify_transfer_otp(draft["transfer_id"], otp):
-        draft["otp_attempts"] = int(draft.get("otp_attempts", 0)) + 1
-        if draft["otp_attempts"] >= MAX_OTP_ATTEMPTS:
-            return cancelled("That OTP was invalid too many times, so I've stopped the transfer.")
-        return Command(
-            goto="confirm_transfer",
-            update={"transfer_draft": draft, "messages": [AIMessage(content="That OTP is invalid or expired. Please try again or type resend.")]},
-        )
+    otp = extract_transfer_otp(otp)
+    if otp is None:
+        return Command(goto="confirm_transfer", update={"transfer_draft": draft,
+                       "messages": [AIMessage(content="Enter the six-digit OTP, or type cancel or resend.")]})
 
-    await enqueue_ai_event(
-        "transfer.confirm.requested",
-        state,
-        {
-            "transfer_id": draft["transfer_id"],
-            "sender_id": str(state["user_id"]),
-            "otp": otp,
-        },
-    )
+    result = await payment_transfer(state, "POST", path + "/verify-otp", {"otp": otp})
+    if result.get("error"):
+        if result.get("status") in (400, 429):
+            draft["otp_attempts"] = int(draft.get("otp_attempts", 0)) + 1
+            if draft["otp_attempts"] >= MAX_OTP_ATTEMPTS:
+                await payment_transfer(state, "POST", path + "/cancel")
+                return cancelled("The OTP could not be verified. Please check the transfer status before trying again.")
+            message = "The OTP could not be verified. Check the code, or type resend or cancel."
+        else:
+            message = "I couldn't confirm verification. You can retry the same code; do not start another transfer."
+        return Command(goto="confirm_transfer", update={"transfer_draft": draft,
+                       "messages": [AIMessage(content=message)]})
+
     writer(
         {
             "type": "thought",
@@ -481,9 +340,3 @@ async def confirm_transfer(state: AgentState) -> Command:
             ],
         },
     )
-
-async def rencie_flow(
-    state: AgentState,
-    config: RunnableConfig,
-) -> Command:
-    return await collect_transfer_details(state, config)

@@ -6,6 +6,7 @@ import { authApi } from "../../api/auth";
 import { searchApi } from "../../api/search";
 import { useShop } from "../../context/ShopContext";
 import { useAuth } from "../../context/AuthContext";
+import { useOnboarding } from "../../context/OnboardingContext";
 import { useAsync } from "../../hooks/useAsync";
 import { ProductCard } from "../../components/ProductCard";
 import { LinkButton } from "../../components/ui/Button";
@@ -28,6 +29,8 @@ export default function BuyerOverview() {
   const [recipient, setRecipient] = useState("");
   const [amount, setAmount] = useState("");
   const { user } = useAuth();
+  const { profile } = useOnboarding();
+  const displayName = profile?.preferred_name.trim() || user?.name || user?.username || "there";
   const { cartCount, wishlist, orders, recent } = useShop();
   const wallet = useAsync(() => paymentsApi.wallet("buyer"), []);
   const catalogue = useAsync((signal) => searchApi.all(signal), []);
@@ -39,7 +42,7 @@ export default function BuyerOverview() {
   ];
 
   return (
-    <DashboardOverview title={`Welcome back, ${user?.name || user?.username || "there"}`} action={
+    <DashboardOverview title={`Welcome back, ${displayName}`} action={
       <div className="flex flex-wrap gap-2">
         <LinkButton to="/chat" size="sm">Ask the AI assistant</LinkButton>
           <button type="button" onClick={() => setTransferOpen(true)} className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-sm transition-colors hover:bg-blue-50">

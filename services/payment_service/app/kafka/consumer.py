@@ -5,7 +5,9 @@ import json
 import logging
 
 
-from confluent_kafka import Consumer, Producer
+from confluent_kafka import Consumer, Producer, TopicPartition
+from fastapi import HTTPException
+from pydantic import ValidationError
 
 from opentelemetry.instrumentation.confluent_kafka import ConfluentKafkaInstrumentor
 
@@ -64,7 +66,7 @@ class KafkaConsumer:
 
     async def consume(self):
 
-        self.consumer.subscribe(["order", "auth", "chat"])
+        self.consumer.subscribe(["order", "auth", "chat", "payment"])
 
         self._running = True
 
@@ -72,9 +74,10 @@ class KafkaConsumer:
 
         try:
             while self._running:
-                msg = await loop.run_in_executor(None, self.consumer.poll, 0.1)
+                msg = self.consumer.poll(0)
 
                 if msg is None:
+                    await asyncio.sleep(0.1)
                     continue
 
                 if msg.error():
@@ -116,6 +119,10 @@ class KafkaConsumer:
                                 value, db
                             )
 
+                    elif event_type == "transfer.execute.requested" and msg.topic() == "payment":
+                        async with AsyncSessionLocal() as db:
+                            await PaymentProcessorController.process_authorized_transfer(value, db)
+
                     elif event_type == "buyer.registered":
                         async with AsyncSessionLocal() as db:
                             await PaymentProcessorController.create_buyer_wallet_from_event(
@@ -133,6 +140,14 @@ class KafkaConsumer:
 
                     await loop.run_in_executor(None, self.consumer.commit, msg)
 
+                except (HTTPException, ValidationError, ValueError) as error:
+                    logger.error("Rejected %s: %s", event_type, type(error).__name__)
+                    try:
+                        await loop.run_in_executor(None, self._send_to_dlq, msg.topic(), key_bytes, value_bytes, type(error).__name__)
+                        await loop.run_in_executor(None, self.consumer.commit, msg)
+                    except Exception:
+                        self.consumer.seek(TopicPartition(msg.topic(), msg.partition(), msg.offset()))
+                        await asyncio.sleep(5)
                 except Exception:
                     # Do not acknowledge transient database/service failures.
                     # The message remains durable in Kafka and will be retried
@@ -142,6 +157,7 @@ class KafkaConsumer:
                         event_type,
                         msg.offset(),
                     )
+                    self.consumer.seek(TopicPartition(msg.topic(), msg.partition(), msg.offset()))
                     await asyncio.sleep(5)
 
         finally:
@@ -154,6 +170,9 @@ class KafkaConsumer:
     def _send_to_dlq(self, source_topic: str, key_bytes, value_bytes, error: str):
 
         try:
+            delivered = []
+            def delivery(err, message):
+                delivered.append(err)
             self.dlq_producer.produce(
                 topic=f"{source_topic}.dlq",
                 key=key_bytes,
@@ -165,14 +184,18 @@ class KafkaConsumer:
                         "error": error,
                     }
                 ).encode(),
+                on_delivery=delivery,
             )
 
-            self.dlq_producer.flush()
+            remaining = self.dlq_producer.flush(10)
+            if remaining or not delivered or delivered[0] is not None:
+                raise RuntimeError("DLQ delivery not confirmed")
 
         except Exception as dlq_err:
             logger.critical(
-                f"Failed to publish to DLQ, message permanently lost: {dlq_err}"
+                f"Failed to publish to DLQ; message will be retried: {dlq_err}"
             )
+            raise
 
 
 kafka_manager = KafkaConsumer()
