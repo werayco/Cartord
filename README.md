@@ -208,19 +208,25 @@ flowchart LR
 
 ## Wallet Transfers (Manual & AI-Assisted)
 
-Buyer-to-buyer wallet transfers support two entry points, both secured with 6-digit email OTPs, idempotency keys, SHA-256 OTP hashing (10-minute expiry), self-transfer checks, and row-locked atomic settlement via the outbox/CDC pipeline.
+Buyer-to-buyer wallet transfers support manual and AI-assisted entry points, secured with 6-digit email OTPs, hashed OTP storage, idempotency keys, self-transfer checks, and row-locked atomic settlement via the outbox/CDC pipeline. Money is stored and moved only in NGN; a sender can enter an NGN or USD amount for review.
 
 Both the transfer dialog and AI assistant look up recipients through **Auth Service**, which checks Redis first and queries its database on a cache miss. Transfer initiation, OTP verification, resend, cancellation, settlement, and status belong to **Payment Service**.
 
 1. Find the recipient: `GET /api/v1/auth/buyer/recipients?query=<username_or_email>`.
-2. Start: `POST /api/v1/wallets/transfers` with `recipient_id`, `amount`, and `idempotency_key`.
-3. Payment creates an `awaiting_otp` transfer and queues the OTP email in its outbox.
-4. Verify: `POST /api/v1/wallets/transfers/{id}/verify-otp`. Payment changes the status to `processing` and queues `transfer.execute.requested`.
-5. The payment consumer atomically debits, credits, updates the status, and queues the result event. The dialog polls `GET /api/v1/wallets/transfers/{id}` every 2.5 seconds after each response.
+2. Initialize: `POST /api/v1/wallets/transfers` with `recipient_id`, `amount` as a decimal string, `currency` (`NGN` or `USD`, default `NGN`), and `idempotency_key`. Optional fields are `recipient_name` and `conversation_id`.
+3. **Payment wraps transfer and quote initialization in one database transaction (`async with db.begin()`).** It locks the sender wallet, checks idempotency and the recipient wallet, reads a fresh USD/NGN rate directly from PostgreSQL when needed, and calculates the NGN amount using `Decimal` with half-up rounding to two decimal places. It inserts both the `wallet_transfers` row in `awaiting_confirmation` status and its linked `transfer_quotes` row, then commits them together. Any failure rolls back both inserts. No OTP is sent and no balance is debited or reserved at this stage.
+4. Review: the response contains `id` (transfer ID), `quote_id`, `status`, `amount`, `currency`, `amount_ngn`, `rate`, and `expires_at`. The UI shows the entered amount and actual NGN debit. A quote lasts at most five minutes and cannot outlive the source rate. Missing or stale USD rates block creation; USD is never silently treated as NGN. The converted amount must be between NGN 0.01 and NGN 1,000,000.
+5. Confirm: `POST /api/v1/wallets/transfers/{id}/confirm` takes no monetary fields and creates no new transfer or quote. In a separate transaction, Payment locks the sender-owned transfer and quote, checks expiry and their matching NGN amount, changes the status to `awaiting_otp`, and writes `transfer.otp.requested` to the outbox atomically. Notification sends the email after CDC publishes the event. Repeated confirmation returns the existing status without issuing another OTP.
+6. Verify: `POST /api/v1/wallets/transfers/{id}/verify-otp` authorizes the stored NGN amount. Payment changes the status to `processing` and queues `transfer.execute.requested`. OTP expiry is capped by the quote deadline. `POST /api/v1/wallets/transfers/{id}/resend-otp` retains the one-minute cooldown and cannot extend that deadline; pending transfers can be cancelled through `POST /api/v1/wallets/transfers/{id}/cancel`.
+7. Settle: the payment consumer atomically debits the sender, credits the recipient, updates the status, and queues the result event. It uses the stored NGN amount without recalculating the exchange rate. The dialog polls `GET /api/v1/wallets/transfers/{id}` every 2.5 seconds after each response.
+
+**Quote-to-transfer mapping:** `transfer_quotes.transfer_id` stores the associated `wallet_transfers.id` and is unique. The quote preserves the original input amount/currency, accepted rate, NGN amount, sender, recipient, creation time, and expiry; the transfer holds the NGN amount and execution state. For example, USD 10.00 at 1,500 NGN per USD produces a quote with `amount_ngn = 15000.00` and a linked transfer with `amount = 15000.00`. Recipient currency preferences do not change the amount credited.
+
+Retries with the same idempotency key and matching details return the original transfer and quote, including their original rate. Reusing the key with different details is rejected. There is one creation endpoint, not separate quote and transfer creation requests. No database transaction remains open while the user reviews the transfer or enters the OTP.
 
 The AI flow pauses for the OTP and uses the same payment endpoints; it does not generate or verify OTPs itself. Notification sends OTP emails from the payment outbox events.
 
-**Existing installations:** run the payment migrations before deploying this change; no recipient-directory backfill is needed. See [payment transfer rollout instructions](shared/docs/setups/payment-transfers.md).
+**Existing installations:** apply the payment migrations through the controlled rollout workflow, including the exchange-rate and transfer-quote revisions. Reconcile any tables created by local startup with Alembic history first. See [quote mapping, transaction boundaries, and migration notes](shared/docs/transfer-quotes.md) and [payment transfer rollout instructions](shared/docs/setups/payment-transfers.md).
 
 ```mermaid
 flowchart LR
@@ -228,9 +234,11 @@ flowchart LR
     AI[AI assistant] -->|Recipient lookup| Auth
     Auth -->|Check first| Redis[(Redis cache)]
     Auth -->|Cache miss| AuthDB[(Auth database)]
-    UI -->|Start, verify, status| Pay[Payment API]
-    AI -->|Start, verify| Pay
-    Pay -->|Transfer state and events| DB[(Payment database + outbox)]
+    UI -->|Initialize, confirm, verify, status| Pay[Payment API]
+    AI -->|Initialize, confirm, verify| Pay
+    Pay -->|One initialization transaction| Init[Transfer + linked quote]
+    Init --> DB[(Payment database + outbox)]
+    Pay -->|Confirmation transaction: OTP state + outbox event| DB
     DB --> CDC[Debezium]
     CDC --> Kafka[Payment topic]
     Kafka -->|OTP email| Notify[Notification service]
