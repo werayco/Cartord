@@ -14,6 +14,7 @@ from app.core.utils import _image_url, _order_summary, _price, _product_choices
 from app.core.utils import guard_interrupt_reply
 from app.services.agent_state import AgentState
 from app.services.agent_tools import call_service, fetch_item_details
+from app.services.wallet_display import fetch_wallet_display, wallet_balance_message
 from app.services.llm_factory import get_chat_model
 
 
@@ -237,7 +238,7 @@ async def validate_item(
 
     draft["product_name"] = item["name"]
 
-    draft["price"] = _price(item["unit_price"])
+    draft["price"] = str(_price(item["unit_price"]))
 
     draft["quantity"] = int(draft["quantity"])
 
@@ -286,7 +287,7 @@ async def check_wallet(
 
     balance = _price(wallet["current_balance"])
 
-    draft["price"] = price
+    draft["price"] = str(price)
 
     draft["quantity"] = quantity
 
@@ -305,7 +306,7 @@ async def check_wallet(
         )
 
     return Command(
-        goto="confirm_order", update={"order_draft": {**draft, "total": total}}
+        goto="confirm_order", update={"order_draft": {**draft, "total": str(total)}}
     )
 
 
@@ -327,7 +328,7 @@ async def confirm_order(
 
     answer = interrupt(
         {
-            "question": "Should I place this order?",
+            "question": "Should I place this order? Your wallet will be charged in NGN; other currencies are display estimates.",
             "cards": [
                 _order_summary(draft),
                 {"kind": "yes_no", "yes": "Yes", "no": "No"},
@@ -449,9 +450,7 @@ async def wallet_balance_node(state: AgentState) -> Command[Literal["__end__"]]:
         }
     )
 
-    url = f"{settings.PAYMENT_BASE_URL}/wallets/buyer"
-
-    wallet = await call_service("GET", url, state["user_id"], "wallet:read")
+    wallet = await fetch_wallet_display(state["user_id"], call_service)
 
     if wallet.get("error"):
         writer(
@@ -465,6 +464,6 @@ async def wallet_balance_node(state: AgentState) -> Command[Literal["__end__"]]:
         message = "I couldn't check your wallet balance right now."
 
     else:
-        message = f"Your wallet balance is {wallet['current_balance']:.2f}."
+        message = wallet_balance_message(wallet)
 
     return Command(goto=END, update={"messages": [AIMessage(content=message)]})

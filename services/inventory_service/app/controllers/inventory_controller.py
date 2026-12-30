@@ -1,3 +1,4 @@
+from decimal import Decimal
 import secrets
 
 
@@ -26,8 +27,8 @@ class InventoryCRUD:
     @staticmethod
     async def search_available_by_price(
         db: AsyncSession,
-        max_price: float,
-        min_price: float = 0,
+        max_price: Decimal,
+        min_price: Decimal = Decimal("0"),
         query_text: str | None = None,
         limit: int = 20,
     ):
@@ -337,7 +338,7 @@ class InventoryCRUD:
                 "remaining_quantity": record.available_quantity
                 - record.reserved_quantity,
                 "status": "successful",
-                "unit_price": record.unit_price,
+                "unit_price": str(record.unit_price),
                 "item_name": record.name,
                 "seller_id": record.seller_id,
             }

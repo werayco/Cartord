@@ -1,3 +1,4 @@
+import { sum } from "../../lib/money";
 import { Link } from "react-router-dom";
 import { ordersApi, type CustomerOrder } from "../../api/orders";
 import { useAsync } from "../../hooks/useAsync";
@@ -54,7 +55,7 @@ export default function BuyerOrders() {
   const delivered = records.filter((order) => order.status === "delivered").length;
   const closed = records.filter((order) => CLOSED.has(order.status)).length;
   const active = records.length - delivered - closed;
-  const spend = summary.data?.total_spend ?? records.filter((order) => order.status === "delivered").reduce((sum, order) => sum + order.total_amount, 0);
+  const spend = summary.data?.total_spend ?? sum(records.filter(order => order.status === "delivered").map(order => order.total_amount));
   const summaryError = summary.data?.error ? summary.data.message : null;
 
   return (

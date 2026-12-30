@@ -16,6 +16,15 @@ from app.core.schemas import IntentClassification
 
 
 class TransactionToolsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_usd_product_search_tool_delegates_currency_conversion(self):
+        from decimal import Decimal
+        with patch.object(tools, "get_stream_writer", return_value=lambda _: None), patch.object(
+            tools, "search_price_range", new=AsyncMock(return_value={"products": [], "currency": "USD"})
+        ) as search:
+            result = await tools.search_products_by_price.coroutine(max_price=Decimal("35.89"), user_id="user", currency="USD")
+        search.assert_awaited_once_with(Decimal("35.89"), Decimal("0"), "USD", None, "user", tools.call_service)
+        self.assertEqual(result["currency"], "USD")
+
     async def test_reference_reply_keeps_payment_or_transfer_context(self):
         for intent in ("payment_detail", "transfer_detail"):
             with self.subTest(intent=intent), patch.object(intent_classifier, "get_chat_model") as model:

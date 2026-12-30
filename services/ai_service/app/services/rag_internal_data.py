@@ -1,6 +1,6 @@
 DATA = """
 
-Cartord is a marketplace where buyers shop from independent sellers. Prices are shown in Nigerian naira. Buyers and sellers each have their own account and dashboard.
+Cartord is a marketplace where buyers shop from independent sellers. Prices are stored and charged in Nigerian naira; buyers can display prices in NGN or USD. Product budget searches support NGN and USD through the price-search tool, which converts USD limits using a fresh exchange rate. Buyers and sellers each have their own account and dashboard.
 
 Who created Cartord? Cartord was created by Ray, an ML/AI engineer with five years of experience. Ray started working on Cartord on July 13, 2026. Ray's GitHub profile is https://github.com/werayco and LinkedIn profile is https://www.linkedin.com/in/ayodeji-ray-a27547220. The Cartord repository is https://github.com/werayco/Cartord.
 

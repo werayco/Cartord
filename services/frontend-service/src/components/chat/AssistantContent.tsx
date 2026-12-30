@@ -1,3 +1,4 @@
+import { multiply } from "../../lib/money";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -134,7 +135,7 @@ function OrderSummary({ card }: { card: Extract<ChatCard, { kind: "order_summary
           <p className="text-sm text-ink/70">
             {card.quantity} × {money(card.unitPrice)}
           </p>
-          <p className="mt-2 text-sm font-semibold">Total {money(card.total)}</p>
+          <p className="mt-2 text-sm font-semibold">Total {money(card.total)}</p><p className="mt-2 text-sm">Your wallet will be charged in NGN. USD amounts are estimates.</p>
           {card.sku && <p className="mt-1 text-xs text-ink/45">{card.sku}</p>}
         </div>
       </div>
@@ -178,7 +179,7 @@ function OrderHistory({ card }: { card: Extract<ChatCard, { kind: "order_history
                 <tr key={`${order.sku}-${order.createdAt}-${index}`}>
                   <td className="border-b border-ink/10 px-3 py-2">{order.sku}</td>
                   <td className="border-b border-ink/10 px-3 py-2">{order.quantity}</td>
-                  <td className="border-b border-ink/10 px-3 py-2">{money(order.quantity * order.unitPrice)}</td>
+                  <td className="border-b border-ink/10 px-3 py-2">{money(multiply(order.unitPrice, order.quantity))}</td>
                   <td className="border-b border-ink/10 px-3 py-2">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-bold capitalize ${STATUS_STYLE[order.status] ?? "bg-ink/10 text-ink/70"}`}>
                       {humanize(order.status || "unknown")}

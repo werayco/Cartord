@@ -26,10 +26,17 @@ class PreferenceValidationTests(unittest.TestCase):
             {"currency": "dollars"}, {"preferences": {"categories": ["unknown"]}},
             {"preferences": {"favorite_brands": ["x"] * 21}},
             {"currency": "NGN", "preferences": {"budget_min": 20, "budget_max": 10}},
-            {"preferences": {"budget_max": 100}},
+            {"currency": "EUR"},
         ):
             with self.subTest(body=body), self.assertRaises(ValidationError):
                 PreferenceUpdate(expected_revision=0, **body)
+
+    def test_empty_currency_budget_is_ngn_and_exact(self):
+        from decimal import Decimal
+        value = PreferenceUpdate(expected_revision=0, preferences={"budget_max": "100.01"})
+        self.assertEqual(value.currency, "")
+        self.assertEqual(value.preferences.budget_max, Decimal("100.01"))
+        self.assertEqual(value.preferences.model_dump(mode="json")["budget_max"], "100.01")
 
 
 @unittest.skipUnless(os.environ.get("ONBOARDING_DB_TESTS"), "Enable isolated PostgreSQL tests explicitly")

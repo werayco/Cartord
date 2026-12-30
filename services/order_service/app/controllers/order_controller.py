@@ -1,32 +1,17 @@
 from functools import partial
 from decimal import Decimal
-
 from typing import Any
-
 from uuid import UUID, uuid4
-
-
 import aiohttp
-
 from fastapi import HTTPException
-
 from sqlalchemy import select
-
 from sqlalchemy.ext.asyncio import AsyncSession
-
-
 from app.core.logging import logger
-
 from app.core.schemas import OrderPayload, OrderStatus
-
 from app.core.utils import commit_inventory, update_inventory, get_customer_name
-
 from app.models.order import Order
-
 from app.models.outbox import OutboxEvent
-
 from app.services.idempotency import idempotency
-
 
 class OrderController:
     @staticmethod
@@ -86,7 +71,7 @@ class OrderController:
                     "sku": line["sku"],
                     "item_name": reservation.get("item_name") or line["sku"],
                     "item_quantity": line["quantity"],
-                    "item_amount": float(amount),
+                    "item_amount": str(amount),
                     "seller_id": str(reservation["seller_id"]) if reservation.get("seller_id") else None,
                 })
             single = len(items) == 1
@@ -105,8 +90,8 @@ class OrderController:
                 "payment_id": str(uuid4()),
                 "sku": order_entry.sku,
                 "quantity": order_entry.quantity,
-                "unit_price": float(order_entry.unit_price) if single else None,
-                "total_amount": float(order_entry.total_amount),
+                "unit_price": str(order_entry.unit_price) if single else None,
+                "total_amount": str(order_entry.total_amount),
                 "order_items": items,
                 "status": "created",
             }
@@ -138,7 +123,6 @@ class OrderController:
 
     @staticmethod
     async def confirm_order(payment_event: dict, db: AsyncSession):
-
         order_id = payment_event.get("order_id")
 
         if not order_id:
@@ -207,9 +191,9 @@ class OrderController:
             "id": str(order.id),
             "sku": order.sku,
             "quantity": order.quantity,
-            "unit_price": float(order.unit_price) if order.unit_price is not None else None,
-            "total_amount": float(order.total_amount),
-            "order_items": [{key: item[key] for key in ("sku", "item_name", "item_quantity", "item_amount")} for item in order.order_items],
+            "unit_price": str(order.unit_price) if order.unit_price is not None else None,
+            "total_amount": str(order.total_amount),
+            "order_items": [{key: str(item[key]) if key == "item_amount" else item[key] for key in ("sku", "item_name", "item_quantity", "item_amount")} for item in order.order_items],
             "status": order.status.value,
             "created_at": order.created_at.isoformat() if order.created_at else None,
         }
@@ -322,7 +306,7 @@ class OrderController:
                 "status": "successful",
                 "total_orders": len(orders),
                 "delivered_orders": len(delivered),
-                "total_spend": float(total_spend),
+                "total_spend": str(total_spend),
                 "orders": [OrderController._order_record(order) for order in orders],
             }
 

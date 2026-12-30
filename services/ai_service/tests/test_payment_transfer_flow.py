@@ -9,6 +9,18 @@ from app.nodes import rencie_flow as flow
 
 
 class PaymentTransferFlowTests(unittest.IsolatedAsyncioTestCase):
+    async def test_new_pending_transfer_is_confirmed_without_creating_another(self):
+        transfer_id = str(uuid4())
+        with patch("app.services.agent_tools.call_service", new=AsyncMock(side_effect=[
+            {"id": transfer_id, "status": "awaiting_confirmation"},
+            {"id": transfer_id, "status": "awaiting_otp"},
+        ])) as request:
+            result = await flow.request_transfer_otp(self.state)
+        self.assertEqual(request.await_count, 2)
+        self.assertTrue(request.call_args_list[0].args[1].endswith("/transfers"))
+        self.assertTrue(request.call_args_list[1].args[1].endswith(f"/{transfer_id}/confirm"))
+        self.assertEqual(result.update["transfer_draft"]["transfer_id"], transfer_id)
+
     def setUp(self):
         self.state = {"user_id": str(uuid4()), "conversation_id": str(uuid4()),
             "transfer_draft": {"idempotency_key": str(uuid4()), "amount": "12.34",

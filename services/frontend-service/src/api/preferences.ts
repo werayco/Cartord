@@ -8,8 +8,8 @@ export interface ShoppingPreferences {
   shopping_style: "budget" | "value" | "premium" | "no_preference";
   discover_trending: boolean | null;
   recommendations: string[];
-  budget_min: number | null;
-  budget_max: number | null;
+  budget_min: string | null;
+  budget_max: string | null;
 }
 export interface PreferenceProfile {
   preferred_name: string;

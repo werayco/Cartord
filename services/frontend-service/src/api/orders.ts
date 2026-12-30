@@ -4,14 +4,14 @@ export interface OrderItem {
   sku: string;
   item_name: string;
   item_quantity: number;
-  item_amount: number;
+  item_amount: string;
 }
 
 export interface OrderResult {
   order_id: string;
   quantity: number;
-  unit_price: number | null;
-  total_amount: number;
+  unit_price: string | null;
+  total_amount: string;
   order_items: OrderItem[];
   status: string;
 }
@@ -20,8 +20,8 @@ export interface CustomerOrder {
   id: string;
   sku: string | null;
   quantity: number;
-  unit_price: number | null;
-  total_amount: number;
+  unit_price: string | null;
+  total_amount: string;
   order_items: OrderItem[];
   status: string;
   created_at: string | null;
@@ -33,7 +33,7 @@ export interface OrderSummary {
   error?: string;
   total_orders?: number;
   delivered_orders?: number;
-  total_spend?: number;
+  total_spend?: string;
   orders?: CustomerOrder[];
 }
 

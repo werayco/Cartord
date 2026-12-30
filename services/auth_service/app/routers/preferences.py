@@ -9,6 +9,7 @@ from app.core.utils import get_current_user_dep
 from app.db.session import get_db
 from app.models.buyer import Buyer
 from app.models.user_preferences import UserPreferences
+from app.services.currency_cache import invalidate_currency
 
 router = APIRouter(prefix="/api/v1/auth/buyer/preferences", tags=["preferences"])
 current_buyer = get_current_user_dep(Buyer)
@@ -36,7 +37,7 @@ async def save_preferences(body: PreferenceUpdate, response: Response, user: Buy
     row.preferred_name = body.preferred_name
     row.country = body.country
     row.currency = body.currency
-    row.preferences = body.preferences.model_dump()
+    row.preferences = body.preferences.model_dump(mode="json")
     # Editing an already completed profile must not trigger onboarding again.
     if row.onboarding_status != "completed":
         row.onboarding_status = body.onboarding_status
@@ -45,5 +46,6 @@ async def save_preferences(body: PreferenceUpdate, response: Response, user: Buy
         row.completed_at = datetime.now(timezone.utc)
     row.revision += 1
     await db.commit()
+    await invalidate_currency(user.id)
     await db.refresh(row)
     return PreferenceResponse.model_validate(row)

@@ -1,0 +1,25 @@
+// No API calls: bundle the production formatter with the existing Vite toolchain.
+const assert = require('node:assert/strict');
+const { buildSync } = require('esbuild');
+const Module = require('node:module');
+const output = buildSync({ entryPoints: ['src/lib/money.ts'], bundle: true, platform: 'node', format: 'cjs', write: false });
+const compiled = new Module('currency-tests');
+compiled._compile(output.outputFiles[0].text, 'currency-tests.cjs');
+const { decimal, amount, multiply, sum, displayMoney, usableRate } = compiled.exports;
+const now = Date.parse('2026-12-30T12:00:00Z');
+const rate = { base: 'USD', quote: 'NGN', available: true, rate: '1500.00000000', expires_at: '2026-12-30T13:00:00Z' };
+assert.equal(displayMoney('3000', 'USD', rate, now), 'USD 2.00');
+assert.equal(displayMoney('3000', '', rate, now), 'NGN 3,000.00');
+assert.equal(displayMoney('3000', 'EUR', rate, now), 'NGN 3,000.00');
+assert.equal(displayMoney('3000', 'USD', null, now), 'NGN 3,000.00');
+assert.equal(displayMoney('3000', 'USD', rate, now + 3600001), 'NGN 3,000.00');
+assert.equal(displayMoney('3000', 'USD', { ...rate, rate: 'NaN' }, now), 'NGN 3,000.00');
+assert.equal(displayMoney('3000', 'USD', { ...rate, rate: '0' }, now), 'NGN 3,000.00');
+assert.equal(usableRate({ ...rate, expires_at: 'invalid' }, now), false);
+assert.equal(amount('1.005'), '1.01');
+assert.equal(sum(['0.1', '0.2']), '0.30');
+assert.equal(multiply('10.10', 3), '30.30');
+assert.equal(sum(['99999999999999.98', '0.01']), '99999999999999.99');
+assert.equal(decimal('99999999999999.99').cmp('99999999999999.98'), 1);
+assert.throws(() => amount('Infinity'));
+console.log('14 currency precision, direction, preference and fallback assertions passed.');

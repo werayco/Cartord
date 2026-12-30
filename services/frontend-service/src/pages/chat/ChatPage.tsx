@@ -8,6 +8,7 @@ import { tokenStore } from "../../api/tokenStore";
 import type { Product } from "../../api/types";
 import { useAuth } from "../../context/AuthContext";
 import { useOnboarding } from "../../context/OnboardingContext";
+import { useCurrency } from "../../context/CurrencyContext";
 import { usePersisted } from "../../hooks/usePersisted";
 import { useSpeechToText } from "../../hooks/useSpeechToText";
 import { ProductCard } from "../../components/ProductCard";
@@ -84,6 +85,7 @@ function groupHistory(chats: Conversation[]) {
 const newConversation = (): Conversation => ({ id: uid(), title: "New chat", updatedAt: Date.now(), messages: [] });
 
 export default function ChatPage() {
+  const formatCurrency = useCurrency();
   const location = useLocation();
   const { user, role, logout } = useAuth();
   const { profile } = useOnboarding();
@@ -716,7 +718,7 @@ export default function ChatPage() {
           </form>
           {(!active || active.messages.length === 0) && (
             <div className="mx-auto mt-4 flex max-w-3xl flex-wrap justify-center gap-2">
-              {["Show me products under ₦50,000", "How do I return an item?", "I want to make a transfer"].map((s) => (
+              {[`Show me products under ${formatCurrency("50000")}`, "How do I return an item?", "I want to make a transfer"].map((s) => (
                 <button key={s} onClick={() => setDraft(s)} className="rounded-full border border-ink/10 bg-surface px-3 py-1.5 text-sm hover:border-ink/40">{s}</button>
               ))}
             </div>

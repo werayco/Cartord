@@ -244,6 +244,11 @@ async def request_transfer_otp(state: AgentState) -> Command:
         "conversation_id": str(state["conversation_id"]),
     })
 
+    if not result.get("error") and result.get("status") == "awaiting_confirmation":
+        # This flow requests an NGN amount; OTP entry remains the user's
+        # authorization. Confirmation starts OTP on the existing transfer.
+        result = await payment_transfer(state, "POST", f"/{result['id']}/confirm")
+
     if result.get("error"):
         return Command(goto=END, update={"transfer_draft": draft, "messages": [AIMessage(
             content="I couldn't confirm the transfer request. Please try again; I'll keep the same request reference.")]})
@@ -271,17 +276,17 @@ async def confirm_transfer(state: AgentState) -> Command:
         {
             "question": (
                 f"Please confirm sending "
-                f"{Decimal(draft['amount']):,.2f} to "
+                f"NGN {Decimal(draft['amount']):,.2f} to "
                 f"{draft['recipient']['full_name']}. "
                 "I've sent an OTP to your email. "
-                "Enter the OTP here, or type cancel or resend."
+                "Your wallet is debited in NGN. Enter the OTP here, or type cancel or resend."
             ),
             "cards": [
                 {
                     "kind": "transfer_summary",
                     "recipient": draft["recipient"]["full_name"],
                     "recipient_email": draft["recipient"]["email_masked"],
-                    "amount": f"{Decimal(draft['amount']):,.2f}",
+                    "amount": f"NGN {Decimal(draft['amount']):,.2f}",
                 }
             ],
         }

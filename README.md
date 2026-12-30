@@ -290,7 +290,7 @@ docker compose -f shared/compose_files/services.docker-compose.yml exec ai_servi
 
 Cases live in `services/ai_service/app/evals/`. These evaluate intent/slot accuracy and vector ranking (not end-to-end hybrid search) and may call configured model providers.
 
-### Authenticator-App MFA
+### Authenticator-App MFA (in progress)
 
 Buyers and sellers can enable optional TOTP MFA. Set `MFA_ENCRYPTION_KEY` (in Auth Service env or `cartord-secrets` on K8s) using:
 

@@ -175,9 +175,9 @@ def deserialize_from_json(data):
         raise ValueError(f"Data deserialization error: {e}")
 
 
-def _price(value) -> float:
+def _price(value) -> Decimal:
 
-    return float(value)
+    return Decimal(str(value))
 
 
 def _image_url(item: dict) -> str:
@@ -197,7 +197,7 @@ def _product_choices(items: list) -> dict:
             {
                 "number": number,
                 "name": item["name"],
-                "price": _price(item["unit_price"]),
+                "price": str(_price(item["unit_price"])),
                 "description": item.get("description") or "",
                 "image_url": _image_url(item),
             }
@@ -213,8 +213,8 @@ def _order_summary(draft: dict) -> dict:
         "name": draft.get("product_name") or draft["sku"],
         "sku": draft["sku"],
         "quantity": int(draft["quantity"]),
-        "unit_price": _price(draft["price"]),
-        "total": _price(draft["total"]),
+        "unit_price": str(_price(draft["price"])),
+        "total": str(_price(draft["total"])),
         "image_url": draft.get("image_url") or "",
     }
 

@@ -70,7 +70,7 @@ class CheckoutTests(unittest.IsolatedAsyncioTestCase):
         UUID(result[0]["payment_id"])
         self.assertEqual(orders[0].total_amount, Decimal("85.00"))
         self.assertEqual(result[0]["order_items"][0]["item_name"], "Shirt")
-        self.assertEqual(result[0]["order_items"][1]["item_amount"], 60.3)
+        self.assertEqual(result[0]["order_items"][1]["item_amount"], "60.30")
         self.assertEqual(OrderResponse(**result[0]).quantity, 5)
         self.db.commit.assert_awaited_once()
 
@@ -143,4 +143,4 @@ class CheckoutTests(unittest.IsolatedAsyncioTestCase):
         result = await get_order(order.id, {"id": self.user}, self.db)
         self.assertEqual(result["id"], str(order.id))
         self.assertEqual(len(result["order_items"]), 2)
-        self.assertEqual(result["total_amount"], 30)
+        self.assertEqual(result["total_amount"], "30")

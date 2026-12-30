@@ -1,3 +1,4 @@
+import { multiply, sum } from "../lib/money";
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import type { Product } from "../api/types";
 import { usePersisted } from "../hooks/usePersisted";
@@ -7,7 +8,7 @@ import { useAuth } from "./AuthContext";
 export interface CartLine {
   sku: string;
   name: string;
-  unit_price: number;
+  unit_price: string;
   max: number;
   quantity: number;
   key: string;
@@ -18,14 +19,14 @@ export interface LocalOrder {
   sku: string;
   name: string;
   quantity: number;
-  total: number;
+  total: string;
   placedAt: string;
 }
 
 interface ShopValue {
   cart: CartLine[];
   cartCount: number;
-  cartTotal: number;
+  cartTotal: string;
   addToCart: (p: Product, qty?: number) => void;
   setQty: (sku: string, qty: number) => void;
   removeLine: (sku: string) => void;
@@ -110,7 +111,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     () => ({
       cart,
       cartCount: cart.reduce((n, l) => n + l.quantity, 0),
-      cartTotal: cart.reduce((n, l) => n + l.quantity * l.unit_price, 0),
+      cartTotal: sum(cart.map(l => multiply(l.unit_price, l.quantity))),
       addToCart,
       setQty,
       removeLine,

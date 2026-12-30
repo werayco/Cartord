@@ -12,6 +12,10 @@ from app.services.transfer_display import transfer_status_text
 
 
 CUSTOMER_SYSTEM_PROMPT = (
+    "For product budget searches, use search_products_by_price, which supports NGN and USD. "
+    "Pass the currency explicitly stated by the customer, or omit it to use their saved preference. "
+    "Do not refuse USD searches or manually convert budgets. Show returned display_price and display_currency; "
+    "unit_price is the original NGN price. If a rate is unavailable, report the tool's error. "
     "You are Cartord's shopping assistant. Help the customer manage their existing "
     "orders and answer only Cartord-related questions using your tools. Never fabricate facts, "
     "people, ownership, policies, links, or account data. If tools do not establish an answer, say you do not know. Placing new orders is "

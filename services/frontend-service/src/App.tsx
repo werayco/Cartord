@@ -1,3 +1,4 @@
+import { CurrencyProvider } from "./context/CurrencyContext";
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { AuthLayout } from "./components/layout/AuthLayout";
@@ -118,7 +119,7 @@ function GoogleOAuthCallback() {
 
 export default function App() {
   return (
-    <OnboardingProvider><Routes>
+    <OnboardingProvider><CurrencyProvider><Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<Landing />} />
         <Route path="shop" element={<Shop />} />
@@ -215,7 +216,7 @@ export default function App() {
           />
         </Route>
       </Route>
-    </Routes></OnboardingProvider>
+    </Routes></CurrencyProvider></OnboardingProvider>
   );
 }
 

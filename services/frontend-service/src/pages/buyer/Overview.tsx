@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { TransferWizard } from "../../components/TransferWizard";
 import { useState } from "react";
 import { paymentsApi } from "../../api/payments";
+import { WalletBalance } from "../../components/WalletBalance";
 import { authApi } from "../../api/auth";
 import { searchApi } from "../../api/search";
 import { useShop } from "../../context/ShopContext";
@@ -32,7 +33,8 @@ export default function BuyerOverview() {
   const { profile } = useOnboarding();
   const displayName = profile?.preferred_name.trim() || user?.name || user?.username || "there";
   const { cartCount, wishlist, orders, recent } = useShop();
-  const wallet = useAsync(() => paymentsApi.wallet("buyer"), []);
+  const currency = profile?.currency === "USD" ? "USD" : "NGN";
+  const wallet = useAsync(() => paymentsApi.wallet("buyer", currency), [currency]);
   const catalogue = useAsync((signal) => searchApi.all(signal), []);
   const featured = catalogue.data?.slice(0, 4) ?? [];
   const shopping: { label: string; value: number; to: string; icon: IconName }[] = [
@@ -50,9 +52,9 @@ export default function BuyerOverview() {
         </button>
       </div>
     }>
-      {transferOpen && <TransferWizard close={() => setTransferOpen(false)} completed={wallet.reload} />}
+      {transferOpen && <TransferWizard wallet={wallet.data} close={() => setTransferOpen(false)} completed={wallet.reload} />}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-        <OverviewMetric label="Wallet balance" loading={wallet.loading} value={wallet.error ? "—" : money(wallet.data?.balance)} note="Buyer wallet" />
+        <OverviewMetric label="Wallet balance" loading={wallet.loading} value={wallet.error ? "—" : <WalletBalance wallet={wallet.data} currency={currency} />} note="Buyer wallet" />
         <OverviewMetric label="Items in cart" value={number.format(cartCount)} />
         <OverviewMetric label="Saved products" value={number.format(wishlist.length)} />
         <OverviewMetric label="Orders placed here" value={number.format(orders.length)} note="This device only" />

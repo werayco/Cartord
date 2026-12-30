@@ -1,3 +1,4 @@
+import { multiply } from "../../lib/money";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ordersApi } from "../../api/orders";
@@ -73,7 +74,7 @@ export default function Cart() {
                   <span className="w-8 text-center text-sm font-bold">{l.quantity}</span>
                   <button className="p-2 disabled:opacity-40" disabled={placing || (l.max > 0 && l.quantity >= l.max)} onClick={() => setQty(l.sku, l.quantity + 1)} aria-label={`Increase ${l.name}`}><Icon name="plus" size={14} /></button>
                 </div>
-                <p className="w-24 text-right font-extrabold">{money(l.quantity * l.unit_price)}</p>
+                <p className="w-24 text-right font-extrabold">{money(multiply(l.unit_price, l.quantity))}</p>
                 <button className="rounded-full p-2 text-ink/50 hover:bg-red-50 hover:text-red-600" disabled={placing} onClick={() => removeLine(l.sku)} aria-label={`Remove ${l.name}`}><Icon name="trash" size={16} /></button>
               </div>
               {lineErrors[l.sku] && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{lineErrors[l.sku]}</p>}
@@ -86,7 +87,7 @@ export default function Cart() {
           <div className="flex items-center justify-between text-sm"><span className="text-ink/60">Subtotal</span><span className="font-semibold">{money(cartTotal)}</span></div>
           <div className="flex items-center justify-between border-t border-ink/5 pt-4"><span className="font-bold">Total</span><span className="text-xl font-extrabold">{money(cartTotal)}</span></div>
           <Button size="lg" className="w-full" loading={placing} onClick={checkout}>Place order</Button>
-          <p className="text-xs text-ink/55">All cart items share one order ID and are paid together from your wallet. Stock and price are confirmed by the order service.</p>
+          <p className="text-xs text-ink/55">Your wallet is charged in NGN. USD figures are display estimates only. All cart items share one order ID and are paid together from your wallet. Stock and price are confirmed by the order service.</p>
           {done > 0 && <InlineSuccess message={`${done} order${done === 1 ? "" : "s"} placed.`} />}
         </aside>
       </div>

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -18,8 +19,8 @@ class Preferences(BaseModel):
     shopping_style: Literal["budget", "value", "premium", "no_preference"] = "no_preference"
     discover_trending: bool | None = None
     recommendations: list[Recommendation] = Field(default_factory=list, max_length=6)
-    budget_min: float | None = Field(default=None, ge=0, le=1e12, allow_inf_nan=False)
-    budget_max: float | None = Field(default=None, ge=0, le=1e12, allow_inf_nan=False)
+    budget_min: Decimal | None = Field(default=None, ge=0, le=1e12, allow_inf_nan=False)
+    budget_max: Decimal | None = Field(default=None, ge=0, le=1e12, allow_inf_nan=False)
 
     @model_validator(mode="after")
     def validate_budget(self):
@@ -32,7 +33,7 @@ class PreferenceUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     preferred_name: ShortText = ""
     country: ShortText = ""
-    currency: Annotated[str, StringConstraints(pattern=r"^([A-Z]{3})?$")] = ""
+    currency: Literal["", "NGN", "USD"] = ""
     preferences: Preferences = Field(default_factory=Preferences)
     current_step: int = Field(default=0, ge=0, le=4)
     onboarding_status: Literal["in_progress", "skipped", "completed"] = "in_progress"
@@ -40,8 +41,6 @@ class PreferenceUpdate(BaseModel):
 
     @model_validator(mode="after")
     def budget_needs_currency(self):
-        if not self.currency and (self.preferences.budget_min is not None or self.preferences.budget_max is not None):
-            raise ValueError("Choose a currency for your budget")
         return self
 
 

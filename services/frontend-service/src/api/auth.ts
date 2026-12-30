@@ -61,7 +61,7 @@ export const authApi = {
   saveGroqApiKey: (api_key: string) =>
     request("auth", `${base}/buyer/profile/llm-api-key`, { method: "PUT", body: { provider: "groq", api_key } }),
 
-  groqApiKeyStatus: () => request("auth", `${base}/buyer/profile/llm-api-key`),
+  groqApiKeyStatus: () => request<{ provider: string; configured: boolean }>("auth", `${base}/buyer/profile/llm-api-key`),
 
   deleteGroqApiKey: () =>
     request("auth", `${base}/buyer/profile/llm-api-key`, { method: "DELETE" }),

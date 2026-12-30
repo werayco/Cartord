@@ -30,7 +30,7 @@ class Order(Base):
 
     seller_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True, index=True)
 
-    unit_price: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
+    unit_price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
 
     order_items: Mapped[list[dict]] = mapped_column(JSONB, nullable=False, default=list)
 

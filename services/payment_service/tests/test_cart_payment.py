@@ -30,11 +30,11 @@ class CartPaymentTests(unittest.IsolatedAsyncioTestCase):
         db.commit = AsyncMock()
         db.rollback = AsyncMock()
         event = {"order_id": str(uuid4()), "customer_id": str(uuid4()), "email": "test@example.com", "sku": None,
-                 "order_items": [{"sku": "A", "item_quantity": 2, "item_amount": 20.1, "seller_id": "seller-a"},
-                                 {"sku": "B", "item_quantity": 1, "item_amount": 10.2, "seller_id": "seller-b"}]}
+                 "order_items": [{"sku": "A", "item_quantity": 2, "item_amount": "20.1", "seller_id": "seller-a"},
+                                 {"sku": "B", "item_quantity": 1, "item_amount": "10.2", "seller_id": "seller-b"}]}
         if legacy:
             event.pop("order_items")
-            event.update(sku="A", quantity=3, unit_price=10.1, seller_id="seller-a")
+            event.update(sku="A", quantity=3, unit_price="10.1", seller_id="seller-a")
         else:
             event.update(payment_id=str(uuid4()), customer_name="Ray")
         self.event = event

@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 from sqlalchemy import DateTime, Integer, Numeric, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
@@ -16,7 +17,7 @@ class Transfer(Base):
     sender_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), index=True)
     recipient_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), index=True)
     recipient_name: Mapped[str | None] = mapped_column(Text, nullable=True)
-    amount: Mapped[float] = mapped_column(Numeric(18, 2), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="pending", index=True)
     otp_hash: Mapped[str | None] = mapped_column(Text)
     otp_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
