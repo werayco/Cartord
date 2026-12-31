@@ -1,23 +1,12 @@
 from contextlib import asynccontextmanager
-
-
 import redis
-
 import sentry_sdk
-
 from fastapi import FastAPI
-
 from fastapi.middleware.cors import CORSMiddleware
-
 from pyfiglet import Figlet
-
-
 from app.controllers.seller_controller import SellerController
-
 from app.core.config import settings
-
 from app.db.redis_client import redis_client
-
 from app.db.session import Base, engine
 
 from app.routers import (
@@ -30,6 +19,7 @@ from app.routers import (
 )
 
 from app.services.telemetry import setup_telemetry
+from app.services.run_script import seed_accounts
 
 
 if settings.SENTRY_DSN and "@" in settings.SENTRY_DSN:
@@ -52,6 +42,8 @@ async def lifespan(app: FastAPI):
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+    await seed_accounts()
 
     response = await SellerController.run()
 

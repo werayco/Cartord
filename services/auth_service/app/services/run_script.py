@@ -11,10 +11,10 @@ from app.models.outbox import OutboxEvent
 
 
 DEFAULT_BUYER = {
-    "email": "marcus.chen@example.com",
-    "username": "marcus_chen",
-    "name": "Marcus Chen",
-    "password": "B7uy3r!Secure",
+    "email": "emilokan@example.com",
+    "username": "tinubu",
+    "name": "jagaban dondada",
+    "password": "emilokanforever",
     "shipping_address": "742 Evergreen Terrace, Springfield, IL 62704",
 }
 
@@ -94,15 +94,9 @@ async def create_seller(db, data: dict) -> None:
     print(f"Created seller '{seller.username}' ({seller.email})")
 
 
-async def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--buyer-password", default=DEFAULT_BUYER["password"])
-    parser.add_argument("--seller-password", default=DEFAULT_SELLER["password"])
-    args = parser.parse_args()
-
-    buyer = {**DEFAULT_BUYER, "password": args.buyer_password}
-    seller = {**DEFAULT_SELLER, "password": args.seller_password}
-
+async def seed_accounts(buyer_password=None, seller_password=None) -> None:
+    buyer = {**DEFAULT_BUYER, "password": buyer_password or DEFAULT_BUYER["password"]}
+    seller = {**DEFAULT_SELLER, "password": seller_password or DEFAULT_SELLER["password"]}
     async with AsyncSessionLocal() as db:
         try:
             await create_buyer(db, buyer)
@@ -111,6 +105,14 @@ async def main() -> None:
         except Exception:
             await db.rollback()
             raise
+
+
+async def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--buyer-password", default=DEFAULT_BUYER["password"])
+    parser.add_argument("--seller-password", default=DEFAULT_SELLER["password"])
+    args = parser.parse_args()
+    await seed_accounts(args.buyer_password, args.seller_password)
 
 
 if __name__ == "__main__":
