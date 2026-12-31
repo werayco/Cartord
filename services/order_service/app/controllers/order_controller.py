@@ -8,8 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.logging import logger
 from app.core.schemas import OrderPayload, OrderStatus
-from app.core.utils import commit_inventory, update_inventory, get_customer_name
+from app.core.utils import update_inventory, get_customer_name
 from app.models.order import Order
+from app.models.inventory_operation import InventoryOperation
 from app.models.outbox import OutboxEvent
 from app.services.idempotency import idempotency
 
@@ -123,69 +124,16 @@ class OrderController:
 
     @staticmethod
     async def confirm_order(payment_event: dict, db: AsyncSession):
-        order_id = payment_event.get("order_id")
-
-        if not order_id:
-            logger.error(f"Malformed payment event, missing order_id: {payment_event}")
-
-            return
-
-        order = await db.get(Order, UUID(order_id))
-
-        if not order:
-            logger.error(f"Received payment.succeeded for unknown order {order_id}")
-
-            return
-
-        if order.status != OrderStatus.PENDING:
-            logger.info(f"Order {order_id} already in status {order.status}, skipping")
-
-            return
-
-        order.status = OrderStatus.CONFIRMED
-
-        await db.commit()
-
-        for item in OrderController._inventory_lines(order):
-            try:
-                await commit_inventory(sku=item["sku"], quantity=item["item_quantity"])
-            except Exception:
-                logger.exception("Order %s confirmed but stock commit failed for %s", order_id, item["sku"])
+        from app.services.inventory_finalization import initialize
+        await initialize(payment_event, db, "commit")
 
     @staticmethod
     async def fail_order(payment_event: dict, db: AsyncSession):
-
-        order_id = payment_event.get("order_id")
-
-        if not order_id:
-            logger.error(f"Malformed failure event, missing order_id: {payment_event}")
-
-            return
-
-        order = await db.get(Order, UUID(order_id))
-
-        if not order:
-            logger.error(f"Received failure event for unknown order {order_id}")
-
-            return
-
-        if order.status != OrderStatus.PENDING:
-            logger.info(f"Order {order_id} already in status {order.status}, skipping")
-
-            return
-
-        order.status = OrderStatus.CANCELLED
-
-        await db.commit()
-
-        for item in OrderController._inventory_lines(order):
-            try:
-                await update_inventory(sku=item["sku"], reserved_quantity=-item["item_quantity"])
-            except Exception:
-                logger.exception("Order %s cancelled but reservation release failed for %s", order_id, item["sku"])
+        from app.services.inventory_finalization import initialize
+        await initialize(payment_event, db, "release")
 
     @staticmethod
-    def _order_record(order) -> dict:
+    def _order_record(order, inventory_status=None) -> dict:
 
         return {
             "id": str(order.id),
@@ -195,6 +143,7 @@ class OrderController:
             "total_amount": str(order.total_amount),
             "order_items": [{key: str(item[key]) if key == "item_amount" else item[key] for key in ("sku", "item_name", "item_quantity", "item_amount")} for item in order.order_items],
             "status": order.status.value,
+            "inventory_status": inventory_status or ("not_requested" if order.status == OrderStatus.PENDING else "unknown_legacy"),
             "created_at": order.created_at.isoformat() if order.created_at else None,
         }
 
@@ -224,6 +173,9 @@ class OrderController:
             )
 
             orders = result.scalars().all()
+            operations = (await db.execute(select(InventoryOperation).where(
+                InventoryOperation.order_id.in_([order.id for order in orders])))).scalars().all() if orders else []
+            inventory_states = {operation.order_id: operation.status for operation in operations}
 
             successful = []
 
@@ -307,7 +259,7 @@ class OrderController:
                 "total_orders": len(orders),
                 "delivered_orders": len(delivered),
                 "total_spend": str(total_spend),
-                "orders": [OrderController._order_record(order) for order in orders],
+                "orders": [OrderController._order_record(order, inventory_states.get(order.id)) for order in orders],
             }
 
         except Exception:

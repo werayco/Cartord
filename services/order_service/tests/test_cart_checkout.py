@@ -41,6 +41,9 @@ class CheckoutTests(unittest.IsolatedAsyncioTestCase):
         self.db = MagicMock()
         self.db.commit = AsyncMock()
         self.db.rollback = AsyncMock()
+        result = MagicMock()
+        result.scalar_one_or_none.return_value = None
+        self.db.execute = AsyncMock(return_value=result)
         self.added = []
         self.db.add.side_effect = self.added.append
         async def flush():
@@ -95,27 +98,13 @@ class CheckoutTests(unittest.IsolatedAsyncioTestCase):
             await OrderController.create_orders([], self.user, "x", self.db)
         self.db.commit.assert_not_awaited()
 
-    async def test_failed_checkout_releases_every_item(self):
-        order = Order(id=uuid4(), status=OrderStatus.PENDING, order_items=[
-            {"sku": "A", "item_quantity": 2}, {"sku": "B", "item_quantity": 3}
-        ])
-        self.db.get = AsyncMock(return_value=order)
-        release = AsyncMock()
-        with patch("app.controllers.order_controller.update_inventory", new=release):
-            await OrderController.fail_order({"order_id": str(order.id)}, self.db)
-        self.assertEqual(release.await_count, 2)
-        self.assertEqual(order.status, OrderStatus.CANCELLED)
-
-    async def test_confirmed_checkout_commits_every_item(self):
-        order = Order(id=uuid4(), status=OrderStatus.PENDING, order_items=[
-            {"sku": "A", "item_quantity": 2}, {"sku": "B", "item_quantity": 3}
-        ])
-        self.db.get = AsyncMock(return_value=order)
-        commit = AsyncMock()
-        with patch("app.controllers.order_controller.commit_inventory", new=commit):
-            await OrderController.confirm_order({"order_id": str(order.id)}, self.db)
-        self.assertEqual(commit.await_count, 2)
-        self.assertEqual(order.status, OrderStatus.CONFIRMED)
+    async def test_payment_outcomes_use_durable_finalization(self):
+        with patch("app.services.inventory_finalization.initialize", new_callable=AsyncMock) as initialize:
+            event = {"order_id": str(uuid4())}
+            await OrderController.confirm_order(event, self.db)
+            initialize.assert_awaited_with(event, self.db, "commit")
+            await OrderController.fail_order(event, self.db)
+            initialize.assert_awaited_with(event, self.db, "release")
 
     async def test_database_failure_releases_all_reserved_stock(self):
         reserve = AsyncMock(side_effect=[self.reservation("A", "1"), self.reservation("B", "2"), {}, {}])

@@ -1,148 +1,92 @@
+"""Retry from the last committed Kafka offset; never acknowledge failed DB work."""
 import asyncio
-
 import json
-
-
-from confluent_kafka import Consumer, Producer
-
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from confluent_kafka import Consumer
 from opentelemetry.instrumentation.confluent_kafka import ConfluentKafkaInstrumentor
-
 from opentelemetry.trace import get_tracer_provider
-
-
-from app.controllers.order_controller import OrderController
-
 from app.core.config import settings
-
 from app.core.logging import logger
-
 from app.db.session import AsyncSessionLocal
+
+
+def event_type(message):
+    for key, value in message.headers() or []:
+        if key == "eventType":
+            return value.decode() if isinstance(value, bytes) else value
+    return None
 
 
 class KafkaConsumer:
     def __init__(self):
-
-        inst = ConfluentKafkaInstrumentor()
-
-        tracer_provider = get_tracer_provider()
-
-        consumer = Consumer(
-            {
-                "bootstrap.servers": settings.KAFKA_BOOTSTRAP_SERVERS,
-                "group.id": "order-service",
-                "auto.offset.reset": "latest",
-                "enable.auto.commit": False,
-            }
-        )
-
-        self.consumer = inst.instrument_consumer(
-            consumer, tracer_provider=tracer_provider
-        )
-
-        dlq_producer = Producer({"bootstrap.servers": settings.KAFKA_BOOTSTRAP_SERVERS})
-
-        self.dlq_producer = inst.instrument_producer(dlq_producer, tracer_provider)
-
         self._running = False
 
-    @staticmethod
-    def _event_type(msg):
-
-        headers = msg.headers()
-
-        if not headers:
-            return None
-
-        for k, v in headers:
-            if k == "eventType":
-                return v.decode() if isinstance(v, bytes) else v
-
-        return None
+    async def handle(self, message):
+        from app.controllers.order_controller import OrderController
+        from app.services.inventory_finalization import acknowledge
+        kind = event_type(message)
+        handler = None
+        if message.topic() == "payment":
+            handler = {"payment.succeeded": OrderController.confirm_order,
+                       "payment.failed": OrderController.fail_order,
+                       "order.failed": OrderController.fail_order}.get(kind)
+        elif message.topic() == "inventory" and kind == "inventory.finalization.result":
+            handler = acknowledge
+        if handler:
+            payload = json.loads(message.value())
+            async with AsyncSessionLocal() as db:
+                await handler(payload, db)
 
     async def consume(self):
-
-        self.consumer.subscribe(["payment"])
-
         self._running = True
-
-        loop = asyncio.get_event_loop()
-
-        try:
-            while self._running:
-                msg = await loop.run_in_executor(None, self.consumer.poll, 1.0)
-
-                if msg is None:
-                    continue
-
-                if msg.error():
-                    logger.error(f"Kafka error: {msg.error()}")
-
-                    continue
-
-                key_bytes = msg.key()
-
-                value_bytes = msg.value()
-
-                event_type = self._event_type(msg)
-
-                try:
-                    value = (
-                        json.loads(value_bytes.decode("utf-8")) if value_bytes else {}
-                    )
-
-                    if event_type == "payment.succeeded":
-                        async with AsyncSessionLocal() as db:
-                            await OrderController.confirm_order(value, db)
-
-                    elif event_type in ("payment.failed", "order.failed"):
-                        async with AsyncSessionLocal() as db:
-                            await OrderController.fail_order(value, db)
-
-                    else:
-                        logger.info(f"Ignoring event type: {event_type}")
-
-                    await loop.run_in_executor(None, self.consumer.commit, msg)
-
-                except Exception as e:
-                    logger.error(
-                        f"Failed to process message at offset {msg.offset()}: {e}"
-                    )
-
-                    await loop.run_in_executor(
-                        None, self._send_to_dlq, key_bytes, value_bytes, str(e)
-                    )
-
-                    await loop.run_in_executor(None, self.consumer.commit, msg)
-
-        finally:
-            self.consumer.close()
+        delay = 1
+        while self._running:
+            consumer = None
+            message = None
+            # Poll, commit, and close share one thread; shutdown does not race poll.
+            executor = ThreadPoolExecutor(max_workers=1)
+            loop = asyncio.get_running_loop()
+            try:
+                consumer = Consumer({
+                    "bootstrap.servers": settings.KAFKA_BOOTSTRAP_SERVERS,
+                    "group.id": "order-service",
+                    "auto.offset.reset": "earliest",
+                    "enable.auto.commit": False,
+                    "enable.auto.offset.store": False,
+                })
+                consumer = ConfluentKafkaInstrumentor().instrument_consumer(consumer, tracer_provider=get_tracer_provider())
+                consumer.subscribe(["payment", "inventory"])
+                while self._running:
+                    message = await loop.run_in_executor(executor, consumer.poll, 1.0)
+                    if message is None:
+                        continue
+                    if message.error():
+                        raise RuntimeError("Kafka poll failed")
+                    await asyncio.wait_for(self.handle(message), timeout=30)
+                    result = await loop.run_in_executor(executor, partial(consumer.commit, message=message, asynchronous=False))
+                    if any(partition.error for partition in result or []):
+                        raise RuntimeError("Kafka offset commit failed")
+                    delay = 1
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Consumer failed; offset retained for retry (delay=%ss, topic=%s, partition=%s, offset=%s)",
+                    delay, message.topic() if message else None, message.partition() if message else None,
+                    message.offset() if message else None)
+            finally:
+                if consumer is not None:
+                    try:
+                        await loop.run_in_executor(executor, consumer.close)
+                    except Exception:
+                        logger.exception("Consumer close failed")
+                executor.shutdown(wait=True)
+            if self._running:
+                await asyncio.sleep(delay)
+                delay = min(30, delay * 2)
 
     def stop(self):
-
         self._running = False
-
-    def _send_to_dlq(self, key_bytes, value_bytes, error: str):
-
-        try:
-            self.dlq_producer.produce(
-                topic="payment.dlq",
-                key=key_bytes,
-                value=json.dumps(
-                    {
-                        "original_value": value_bytes.decode(errors="replace")
-                        if value_bytes
-                        else None,
-                        "error": error,
-                    }
-                ).encode(),
-            )
-
-            self.dlq_producer.flush()
-
-        except Exception as dlq_err:
-            logger.critical(
-                f"Failed to publish to DLQ, message permanently lost: {dlq_err}"
-            )
 
 
 kafka_manager = KafkaConsumer()

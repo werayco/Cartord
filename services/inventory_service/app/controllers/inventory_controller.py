@@ -310,13 +310,16 @@ class InventoryCRUD:
             )
 
         result = await db.execute(
-            select(Inventory).where(Inventory.sku == inventory.sku)
+            select(Inventory).where(Inventory.sku == inventory.sku).with_for_update()
         )
 
         record = result.scalar_one_or_none()
 
         if not record:
             raise HTTPException(status_code=404, detail="Inventory item not found")
+
+        if record.reserved_quantity + inventory.reserved_quantity < 0:
+            raise HTTPException(status_code=409, detail="Cannot release more than reserved stock")
 
         free = record.available_quantity - record.reserved_quantity
 
@@ -366,7 +369,7 @@ class InventoryCRUD:
 
         result = await db.execute(
             select(Inventory)
-            .where(Inventory.sku == sale.sku)
+            .where(Inventory.sku == sale.sku).with_for_update()
             .options(selectinload(Inventory.images))
         )
 

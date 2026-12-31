@@ -118,6 +118,28 @@ flowchart LR
     class CDC1,CDC2 cdc;
 ```
 
+## Durable stock finalization after payment
+
+Initial stock reservation remains an HTTP request. After payment, Order saves the payment outcome, a pending inventory operation, and an `inventory.finalization.requested` outbox event **in one database transaction**. Debezium publishes it to Kafka; Inventory atomically applies all cart lines once and saves a receipt plus a result outbox event. Order consumes the result to track inventory completion separately from payment status.
+
+Unanswered operations are republished with backoff by a durable reconciler. Duplicate requests return the saved result without deducting stock twice. Inventory inconsistencies and historical orders without completion evidence are reported for review rather than blindly replayed. The order APIs expose `inventory_status`; fulfillment must wait for `completed`.
+
+See [inventory finalization, reconciliation, and rollout](shared/docs/inventory-finalization.md) for transaction boundaries, migrations, recovery commands, and remaining initial-reservation limitations.
+
+```mermaid
+flowchart LR
+    Payment[Payment outcome] --> Order[Order transaction]
+    Order --> Pending[(Order status + operation + outbox)]
+    Pending --> CDC1[Debezium]
+    CDC1 --> Commands[order topic]
+    Commands --> Inventory[Inventory transaction]
+    Inventory --> Receipt[(Stock + receipt + result outbox)]
+    Receipt --> CDC2[Debezium]
+    CDC2 --> Results[inventory topic]
+    Results --> Ack[Order records inventory completion]
+    Retry[Reconciler retries unanswered operations] --> Pending
+```
+
 ## Inventory Request Cycle
 
 ```mermaid
