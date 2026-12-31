@@ -1,4 +1,3 @@
-from decimal import Decimal, InvalidOperation
 from typing import Literal
 from uuid import UUID
 
@@ -11,6 +10,7 @@ from app.core.config import settings
 from app.core.utils import guard_interrupt_reply
 from app.services.agent_state import AgentState
 from app.services.agent_tools import call_service
+from app.services.money_display import display_rate, converted_amount
 
 
 def _finish(message: str) -> Command[Literal["__end__"]]:
@@ -23,14 +23,6 @@ def _finish(message: str) -> Command[Literal["__end__"]]:
 
 def _cell(value) -> str:
     return str(value).replace("|", "\\|").replace("\n", " ").replace("\r", " ")
-
-
-def _amount(value) -> str:
-    try:
-        amount = Decimal(str(value))
-        return f"{amount:,.2f}" if amount.is_finite() else "Unavailable"
-    except InvalidOperation:
-        return "Unavailable"
 
 
 async def order_detail_node(state: AgentState) -> Command[Literal["__end__"]]:
@@ -67,6 +59,12 @@ async def order_detail_node(state: AgentState) -> Command[Literal["__end__"]]:
             return _finish("I couldn't find that order in your account. Please check the order ID.")
         return _finish("I couldn't retrieve your order details. Please try again shortly.")
 
+    currency, rate = await display_rate(str(state["user_id"]), call_service)
+
+    def display(value):
+        amount = converted_amount(value, rate, 4 if currency == "USD" else 2)
+        return f"{currency} {amount}" if amount is not None else "Unavailable"
+
     lines = [
         f"Order **{order_id}**",
         f"Status: {_cell(result.get('status') or 'Unavailable')}",
@@ -80,9 +78,9 @@ async def order_detail_node(state: AgentState) -> Command[Literal["__end__"]]:
             lines.append(
                 f"| {_cell(item.get('item_name') or item.get('sku') or 'Unavailable')} "
                 f"| {_cell(item.get('item_quantity', 'Unavailable'))} "
-                f"| {_amount(item.get('item_amount'))} |"
+                f"| {display(item.get('item_amount'))} |"
             )
     else:
         lines.extend(["", "Item details are unavailable for this order."])
-    lines.extend(["", f"Total: {_amount(result.get('total_amount'))}"])
+    lines.extend(["", f"Total: {display(result.get('total_amount'))}"])
     return _finish("\n\n".join(lines[:2]) + "\n" + "\n".join(lines[2:]))

@@ -4,6 +4,12 @@ Cartord is a marketplace where buyers shop from independent sellers. Prices are 
 
 Who created Cartord? Cartord was created by Ray, an ML/AI engineer with five years of experience. Ray started working on Cartord on July 13, 2026. Ray's GitHub profile is https://github.com/werayco and LinkedIn profile is https://www.linkedin.com/in/ayodeji-ray-a27547220. The Cartord repository is https://github.com/werayco/Cartord.
 
+What does Cartord actually mean? It is a word made from the combination of two words, 'Cart' and 'Order'.
+
+Cartord's logo features two interlocking, stylized trapezoidal shapes inspired by the slanted basket of a shopping cart. The design simplifies the shopping cart by removing its handle and wheels, leaving only the geometric representation of its basket. Two copies of the shape are combined, with one inverted, to create the final symbol. This connection to the shopping cart reflects Cartord's identity as a commerce and marketplace platform.
+
+Who designed Cartord's logo? Ray, Cartord's creator, also designed its logo. Alongside his work in ML/AI engineering, Ray has a background in graphic design. His graphic design portfolio is available at https://bit.ly/raycodesigns.
+
 Is Cartord open source? Yes, Cartord is open-source software. The source code is available on GitHub at https://github.com/werayco/Cartord
 
 

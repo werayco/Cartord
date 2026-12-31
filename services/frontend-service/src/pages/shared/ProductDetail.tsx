@@ -7,7 +7,7 @@ import { useAsync } from "../../hooks/useAsync";
 import { ProductCard, ProductVisual, StockBadge } from "../../components/ProductCard";
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
-import { EmptyState, ErrorState, GapNotice, Skeleton } from "../../components/ui/feedback";
+import { EmptyState, ErrorState, Skeleton } from "../../components/ui/feedback";
 import { money } from "../../lib/format";
 import { ProductCheckout } from "../../components/ProductCheckout";
 
@@ -117,11 +117,6 @@ export default function ProductDetail() {
           ) : (
             <p className="mt-6 text-sm text-ink/60">Sign in with a buyer account to purchase.</p>
           )}
-          <div className="mt-6">
-            <GapNotice title="Categories and reviews">
-              Product categories and customer reviews are not currently supported.
-            </GapNotice>
-          </div>
         </div>
       </div>
 

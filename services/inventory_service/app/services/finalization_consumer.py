@@ -1,4 +1,3 @@
-"""Retry from the last committed Kafka offset; never acknowledge failed DB work."""
 import asyncio
 import json
 from concurrent.futures import ThreadPoolExecutor
@@ -35,7 +34,7 @@ class KafkaConsumer:
         while self._running:
             consumer = None
             message = None
-            # Poll, commit, and close share one thread; shutdown does not race poll.
+
             executor = ThreadPoolExecutor(max_workers=1)
             loop = asyncio.get_running_loop()
             try:

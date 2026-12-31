@@ -22,6 +22,9 @@ class PaymentTransferFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.update["transfer_draft"]["transfer_id"], transfer_id)
 
     def setUp(self):
+        preference = patch.object(flow, "preferred_currency", new=AsyncMock(return_value="NGN"))
+        preference.start()
+        self.addCleanup(preference.stop)
         self.state = {"user_id": str(uuid4()), "conversation_id": str(uuid4()),
             "transfer_draft": {"idempotency_key": str(uuid4()), "amount": "12.34",
                 "transfer_id": str(uuid4()), "recipient": {"id": str(uuid4()),
@@ -47,11 +50,16 @@ class PaymentTransferFlowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_verify_and_resend_use_payment(self):
         for answer, suffix in (("123456", "/verify-otp"), ("resend", "/resend-otp"), ("cancel", "/cancel")):
-            with self.subTest(answer=answer), patch.object(flow, "interrupt", return_value=answer), patch(
+            with self.subTest(answer=answer), patch.object(flow, "interrupt", return_value=answer) as prompt, patch(
                 "app.services.agent_tools.call_service", new=AsyncMock(return_value={"status": "processing"})
             ) as request:
                 await flow.confirm_transfer(self.state)
                 self.assertTrue(request.call_args.args[1].endswith(suffix))
+                actions = next(card for card in prompt.call_args.args[0]["cards"] if card["kind"] == "otp_actions")
+                self.assertEqual(actions["actions"], [
+                    {"label": "Cancel", "value": "cancel"},
+                    {"label": "Resend OTP", "value": "resend"},
+                ])
 
     async def test_failed_verification_keeps_existing_transfer(self):
         with patch.object(flow, "interrupt", return_value="123456"), patch(

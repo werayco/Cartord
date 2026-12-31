@@ -22,6 +22,7 @@ from app.services.memory_service import (
 from app.services.token_provider import TokenDelegationError, get_token, invalidate
 from app.services.wallet_display import fetch_wallet_display
 from app.services.price_search import search_price_range
+from app.services.money_display import payment_display
 
 breaker = CircuitBreaker(fail_max=5, timeout_duration=timedelta(seconds=30))
 
@@ -235,7 +236,8 @@ async def get_payment_status(user_id: Annotated[str, InjectedState("user_id")], 
     if isinstance(payment_id, dict):
         return payment_id
     base = transfer_base_url().removesuffix("/transfers")
-    return await call_service("GET", f"{base}/payments/{payment_id}", user_id, "wallet:read")
+    result = await call_service("GET", f"{base}/payments/{payment_id}", user_id, "wallet:read")
+    return await payment_display(result, user_id, call_service)
 
 
 @tool

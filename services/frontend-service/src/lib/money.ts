@@ -38,6 +38,6 @@ export function formatNgn(value: MoneyInput): string {
 export function displayMoney(value: MoneyInput, currency: string, rate: RateSnapshot | null, now = Date.now()): string {
   const ngn = formatNgn(value);
   if (currency !== "USD" || !usableRate(rate, now)) return ngn;
-  const usd = decimal(value).div(rate!.rate!).toFixed(2);
-  return `USD ${usd.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+  const [whole, fraction] = decimal(value).div(rate!.rate!).toFixed(4).split(".");
+  return `USD ${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${fraction}`;
 }

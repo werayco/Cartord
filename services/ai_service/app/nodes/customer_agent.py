@@ -9,6 +9,7 @@ from app.services.agent_state import AgentState
 from app.services.agent_tools import CUSTOMER_TOOLS
 from app.services.llm_factory import get_chat_model
 from app.services.transfer_display import transfer_status_text
+from app.services.money_display import payment_status_text
 
 
 CUSTOMER_SYSTEM_PROMPT = (
@@ -58,11 +59,15 @@ async def Agent(state: AgentState, config: RunnableConfig) -> AgentState:
             "args": {"question": str(latest.content)},
             "id": f"policy_{uuid4().hex}",
         }])]}
-    if isinstance(latest, ToolMessage) and latest.name == "get_transfer_status":
+    if isinstance(latest, ToolMessage) and latest.name in {"get_transfer_status", "get_payment_status"}:
         try:
             details = json.loads(latest.content)
         except (ValueError, TypeError):
             details = None
+        if (latest.name == "get_payment_status" and isinstance(details, dict)
+                and not details.get("error") and details.get("payment_id")
+                and details.get("currency") in {"NGN", "USD"}):
+            return {"messages": [AIMessage(content=payment_status_text(details))]}
         if isinstance(details, dict) and not details.get("error") and details.get("id"):
             return {"messages": [AIMessage(content=transfer_status_text(details))]}
     if lookup and isinstance(latest, HumanMessage):

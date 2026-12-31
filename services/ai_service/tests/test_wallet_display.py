@@ -24,17 +24,17 @@ class WalletDisplayTests(unittest.IsolatedAsyncioTestCase):
             patcher = patch.object(service.redis_client, name, mock)
             patcher.start()
             self.addCleanup(patcher.stop)
-        self.wallet = {"current_balance": "100000.00", "display": {"amount": "71.78", "currency": "USD"}}
+        self.wallet = {"current_balance": "100000.00", "display": {"amount": "71.7800", "currency": "USD"}}
 
     async def test_miss_reads_preferences_caches_currency_and_requests_display(self):
         call = AsyncMock(side_effect=[{"currency": "USD"}, self.wallet])
         result = await service.fetch_wallet_display(self.user, call)
-        self.assertEqual(result, {"amount": "71.78", "currency": "USD"})
+        self.assertEqual(result, {"amount": "71.7800", "currency": "USD"})
         self.assertTrue(call.call_args_list[0].args[1].endswith('/api/v1/auth/buyer/preferences'))
         self.assertEqual(call.call_args_list[0].args[2:], (self.user, "users:read"))
         self.assertEqual(call.call_args.kwargs['params'], {"display_currency": "USD"})
         self.set.assert_awaited_once_with(f"cartord:user:display-currency:v1:{self.user}", "USD", ex=300)
-        self.assertEqual(service.wallet_balance_message(result), "Your wallet balance is USD 71.78.")
+        self.assertEqual(service.wallet_balance_message(result), "Your wallet balance is USD 71.7800.")
 
     async def test_hit_skips_preferences_and_separates_users(self):
         self.get.return_value = "USD"

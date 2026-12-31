@@ -23,9 +23,10 @@ export interface HistoryOrder {
 
 export type ChatCard =
   | { kind: "product_choices"; items: ProductChoice[] }
-  | { kind: "order_summary"; name: string; sku: string; quantity: number; unitPrice: string; total: string; imageUrl?: string }
+  | { kind: "order_summary"; name: string; sku: string; quantity: number; unitPrice: string; total: string; imageUrl?: string; displayCurrency?: "NGN" | "USD"; displayUnitPrice?: string; displayTotal?: string }
   | { kind: "order_history"; totalOrders: number; deliveredOrders: number; totalSpend: string; orders: HistoryOrder[] }
   | { kind: "yes_no"; yes: string; no: string }
+  | { kind: "otp_actions"; actions: { label: string; value: "cancel" | "resend" }[] }
   | { kind: "shipping_address"; shippingAddress: string };
 
 export interface IncomingChat {
@@ -60,6 +61,16 @@ function readMoney(value: unknown): string | undefined {
 export function readCard(value: unknown): ChatCard | undefined {
   if (!value || typeof value !== "object") return undefined;
   const card = value as Record<string, unknown>;
+  if (card.kind === "otp_actions" && Array.isArray(card.actions)) {
+    const actions: Extract<ChatCard, { kind: "otp_actions" }>["actions"] = [];
+    for (const raw of card.actions) {
+      if (!raw || typeof raw !== "object") continue;
+      const action = raw as Record<string, unknown>;
+      if ((action.value !== "cancel" && action.value !== "resend") || actions.some(item => item.value === action.value)) continue;
+      actions.push({ value: action.value, label: action.value === "cancel" ? "Cancel" : "Resend OTP" });
+    }
+    return actions.length ? { kind: "otp_actions", actions } : undefined;
+  }
   if (card.kind === "product_choices" && Array.isArray(card.items)) {
     const items: ProductChoice[] = [];
     for (const raw of card.items) {
@@ -118,6 +129,9 @@ export function readCard(value: unknown): ChatCard | undefined {
     return { kind: "yes_no", yes, no };
   }
   if (card.kind === "order_summary" && typeof card.name === "string") {
+    const displayUnitPrice = readMoney(card.display_unit_price);
+    const displayTotal = readMoney(card.display_total);
+    const places = card.display_currency === "USD" ? 4 : 2;
     const quantity = readNumber(card.quantity);
     const unitPrice = readMoney(card.unit_price);
     const total = readMoney(card.total);
@@ -129,6 +143,9 @@ export function readCard(value: unknown): ChatCard | undefined {
       quantity,
       unitPrice,
       total,
+      displayCurrency: card.display_currency === "NGN" || card.display_currency === "USD" ? card.display_currency : undefined,
+      displayUnitPrice: displayUnitPrice === undefined ? undefined : decimal(displayUnitPrice).toFixed(places),
+      displayTotal: displayTotal === undefined ? undefined : decimal(displayTotal).toFixed(places),
       imageUrl: typeof card.image_url === "string" && card.image_url ? card.image_url : undefined,
     };
   }

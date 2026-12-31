@@ -133,9 +133,9 @@ function OrderSummary({ card }: { card: Extract<ChatCard, { kind: "order_summary
           <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">Order</p>
           <p className="mt-1 font-bold">{card.name}</p>
           <p className="text-sm text-ink/70">
-            {card.quantity} × {money(card.unitPrice)}
+            {card.quantity} × {card.displayCurrency && card.displayUnitPrice ? `${card.displayCurrency} ${card.displayUnitPrice}` : money(card.unitPrice)}
           </p>
-          <p className="mt-2 text-sm font-semibold">Total {money(card.total)}</p><p className="mt-2 text-sm">Your wallet will be charged in NGN. USD amounts are estimates.</p>
+          <p className="mt-2 text-sm font-semibold">Total {card.displayCurrency && card.displayTotal ? `${card.displayCurrency} ${card.displayTotal}` : money(card.total)}</p><p className="mt-2 text-sm">Your wallet will be charged in NGN. USD amounts are estimates.</p>
           {card.sku && <p className="mt-1 text-xs text-ink/45">{card.sku}</p>}
         </div>
       </div>
@@ -203,6 +203,17 @@ export function AssistantCards({ cards, onChoose }: { cards: ChatCard[]; onChoos
         if (card.kind === "product_choices") return <ProductChoices key={index} items={card.items} />;
         if (card.kind === "order_history") return <OrderHistory key={index} card={card} />;
         if (card.kind === "yes_no") return <YesNo key={index} card={card} onChoose={onChoose} />;
+        if (card.kind === "otp_actions") return (
+          <div key={index} className="flex gap-2" role="group" aria-label="Transfer OTP actions">
+            {card.actions.map(action => (
+              <button key={action.value} type="button" disabled={!onChoose}
+                onClick={() => onChoose?.(action.value)}
+                className="rounded-full border border-ink/15 bg-surface px-4 py-2 text-sm font-semibold text-ink hover:border-ink/30 disabled:cursor-default disabled:opacity-60">
+                {action.label}
+              </button>
+            ))}
+          </div>
+        );
         if (card.kind === "shipping_address") return <ShippingAddress key={index} card={card} />;
         return <OrderSummary key={index} card={card} />;
       })}

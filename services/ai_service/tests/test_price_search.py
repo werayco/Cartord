@@ -19,7 +19,7 @@ class PriceSearchTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(params["min_price"], "1407.12")
         self.assertEqual(params["query"], "shirt")
         self.assertTrue(call.call_args_list[0].args[1].endswith('/exchange-rates'))
-        self.assertEqual(result["products"][0]["display_price"], "0.45")
+        self.assertEqual(result["products"][0]["display_price"], "0.4456")
         self.assertEqual(result["products"][0]["display_currency"], "USD")
         self.assertEqual(result["products"][0]["unit_price"], "620.77")
 

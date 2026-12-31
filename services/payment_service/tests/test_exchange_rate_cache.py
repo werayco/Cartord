@@ -27,7 +27,7 @@ class RateCacheTests(unittest.IsolatedAsyncioTestCase):
         self.cache.get.return_value = json.dumps(snapshot(self.row, self.now, 24))
         result = await wallet_display(self.db, Decimal("3000"), "USD", 24)
         self.assertEqual(result["rate"], "1500.12345678")
-        self.assertEqual(result["amount"], "2.00")
+        self.assertEqual(result["amount"], "1.9998")
         self.db.get.assert_not_awaited()
         self.cache.set.assert_not_awaited()
 
@@ -45,7 +45,7 @@ class RateCacheTests(unittest.IsolatedAsyncioTestCase):
         self.cache.set.side_effect = ConnectionError("test-only")
         result = await wallet_display(self.db, Decimal("3000"), "USD", 24)
         self.assertEqual(result["currency"], "USD")
-        self.assertEqual(result["amount"], "2.00")
+        self.assertEqual(result["amount"], "1.9998")
 
     async def test_stale_corrupt_or_wrong_pair_cache_falls_back(self):
         valid = snapshot(self.row, self.now, 24)

@@ -159,7 +159,7 @@ class FinalizationTests(unittest.IsolatedAsyncioTestCase):
             InventoryOperation.__table__.drop(connection)
             with Operations.context(MigrationContext.configure(connection)):
                 migration.upgrade()
-                migration.upgrade()  # Compatible with a local create_all-created table.
+                migration.upgrade()
             inspector = inspect(connection)
             self.assertEqual({col["name"] for col in inspector.get_columns(InventoryOperation.__tablename__)},
                              set(InventoryOperation.__table__.columns.keys()))

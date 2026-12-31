@@ -41,7 +41,7 @@ async def search_price_range(max_price, min_price, currency, query, user_id, cal
     for product in result.get("response") or []:
         price = Decimal(str(product["unit_price"]))
         products.append({**product, "currency": "NGN",
-                         "display_price": str((price / rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+                         "display_price": str((price / rate).quantize(Decimal("0.0001" if currency == "USD" else "0.01"), rounding=ROUND_HALF_UP)),
                          "display_currency": currency})
     return {"products": products, "count": len(products), "currency": currency,
             "max_price": str(max_price), "min_price": str(min_price)}

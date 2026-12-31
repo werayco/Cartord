@@ -14,9 +14,14 @@ from app.core.schemas import IntentClassification
 from app.services.agent_state import AgentState
 from app.services.llm_factory import get_chat_model
 from app.services.llm_observability import ainvoke_with_metrics
+from app.services.wallet_display import preferred_currency
+from app.services.agent_tools import call_service
 
 
 INTENT_SYSTEM_PROMPT = (
+    "Extract currency as NGN or USD and currency_explicit=true only when stated in the latest message. "
+    "When currency is omitted, set currency_explicit=false; code will retrieve the user's preference. "
+    "Extract amounts as exact decimal strings, including fractional amounts like '0.50'. Never round them. "
     "Classify the customer's latest message into exactly one intent: "
     "'place_order' if they want to buy a new item, 'check_balance' if they're asking "
     "about their wallet balance, 'transfer_money' if they want to send money to another user, 'order_detail' if they ask about a specific existing order's details, status, or items, otherwise 'general'. "
@@ -99,6 +104,7 @@ async def classify_intent(
 
     if result.intent == "place_order":
         draft = dict(state.get("order_draft") or {})
+        draft["currency"] = result.currency if result.currency_explicit else await preferred_currency(state["user_id"], call_service)
 
         if result.product_query:
             draft["product_query"] = result.product_query
@@ -116,12 +122,13 @@ async def classify_intent(
 
     if result.intent == "transfer_money":
         draft = dict(state.get("transfer_draft") or {})
+        draft["currency"] = result.currency if result.currency_explicit else await preferred_currency(state["user_id"], call_service)
 
         if result.recipient_name:
             draft["recipient_query"] = result.recipient_name
 
         if result.amount is not None:
-            draft["amount"] = result.amount
+            draft["amount"] = str(result.amount)
 
         return Command(
             goto="rencie_flow",

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from enum import Enum
 from typing import Literal
@@ -52,18 +53,13 @@ class IntentClassification(BaseModel):
         ),
     )
 
-    amount: int | None = Field(
-        default=None,
-        description=(
-            "The transfer amount as an integer only, with no currency symbol, words, "
-            "commas, or decimal places when the intent is 'transfer_money'. "
-            "For example, return 100 for 'N100', "
-            "'₦100', or '100 naira'. "
-            "Return null when no amount is provided."
-        ),
-    )
+    currency: Literal["NGN", "USD"] = Field(default="NGN", description="Explicit currency: NGN for naira, USD for US dollars. Use NGN as a placeholder when omitted; application code resolves the preference.")
+    currency_explicit: bool = Field(default=False, description="True only when the latest message explicitly specifies NGN/naira or USD/US dollars. Never infer this from conversation history.")
+    amount: Decimal | None = Field(default=None, description="Transfer amount as an exact decimal string without currency symbols, for example '0.50'. Null when omitted.")
+
 
 class OrderSlots(BaseModel):
+    currency: Literal["NGN", "USD"] | None = Field(default=None, description="Explicit display currency in this reply; null when omitted.")
     product_query: str | None = Field(
         default=None, description="Product name or SKU, if mentioned."
     )
@@ -81,13 +77,8 @@ class TransferSlots(BaseModel):
         ),
     )
 
-    amount: int | None = Field(
-        default=None,
-        description=(
-            "Transfer amount as an integer only, without currency symbols or words. "
-            "For example, return 100 for 'N100', '₦100', or '100 naira'."
-        ),
-    )
+    currency: Literal["NGN", "USD"] | None = Field(default=None, description="Explicit NGN/naira or USD/US dollars in this reply; null when omitted.")
+    amount: Decimal | None = Field(default=None, description="Exact transfer amount as a decimal string, for example '0.50'; null when omitted.")
 
 
 class ConversationRename(BaseModel):

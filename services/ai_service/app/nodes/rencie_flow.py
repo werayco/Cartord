@@ -1,5 +1,5 @@
 import re
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -16,7 +16,6 @@ from app.core.utils import (
     extract_transfer_otp,
     is_cancel,
     mask_email,
-    parse_amount,
     payment_transfer,
     response_list,
 )
@@ -24,6 +23,7 @@ from app.services.agent_state import AgentState
 from app.services.agent_tools import call_service
 from app.services.llm_factory import get_chat_model
 from app.services.llm_observability import ainvoke_with_metrics
+from app.services.wallet_display import preferred_currency
 
 
 MAX_NAME_ATTEMPTS = 3
@@ -50,6 +50,8 @@ async def collect_transfer_details(
         }
     )
     draft = dict(state.get("transfer_draft") or {})
+    if draft.get("currency") not in {"NGN", "USD"}:
+        draft["currency"] = await preferred_currency(state["user_id"], call_service)
 
     if draft.get("recipient_query") and not draft.get("recipient"):
         return Command(
@@ -69,7 +71,7 @@ async def collect_transfer_details(
         missing.append("who you would like to send money to")
 
     if not draft.get("amount"):
-        missing.append("how much you would like to send")
+        missing.append(f"how much you would like to send in {draft['currency']}")
     prompt = draft.pop("prompt", None) or (
         f"Sure, could you tell me {' and '.join(missing)}?"
     )
@@ -100,7 +102,7 @@ async def collect_transfer_details(
                 SystemMessage(
                     content=(
                         "Extract transfer details as JSON. "
-                        "Return recipient_name and amount. "
+                        "Return recipient_name, amount as an exact decimal string, and explicitly stated currency (NGN or USD, null if omitted). "
                         "Tolerate minor typos in phrases like 'send money to <name>' "
                         "(for example, 'totolani' means 'tolani'). "
                         "Use null for missing values or non-transfer messages like 'wait'."
@@ -114,14 +116,13 @@ async def collect_transfer_details(
 
         if slots.recipient_name:
             draft["recipient_query"] = slots.recipient_name
+        if slots.currency:
+            draft["currency"] = slots.currency
 
-        if slots.amount:
+        if slots.amount is not None:
             draft["amount"] = str(slots.amount)
 
-        elif not draft.get("amount") and parse_amount(text):
-            draft["amount"] = text
-
-        if not slots.recipient_name and not slots.amount and not parse_amount(text):
+        if not slots.recipient_name and slots.amount is None and not slots.currency:
             return Command(goto="collect_transfer_details", update={
                 "transfer_draft": {**draft, "prompt": "Please provide the recipient or transfer amount requested."},
             })
@@ -203,19 +204,26 @@ async def check_transfer_wallet(state: AgentState) -> Command:
         }
     )
     draft = dict(state.get("transfer_draft") or {})
-    amount = parse_amount(str(draft.get("amount", "")))
+    try:
+        amount = Decimal(str(draft.get("amount", "")))
+        if not amount.is_finite() or amount <= 0 or amount != amount.quantize(Decimal("0.01")):
+            amount = None
+    except InvalidOperation:
+        amount = None
 
     if amount is None:
         draft.pop("amount", None)
-        draft["prompt"] = "That amount is invalid. Please enter a positive amount."
+        draft["prompt"] = "Enter a positive amount with at most two decimal places."
 
         return Command(
             goto="collect_transfer_details",
             update={"transfer_draft": draft},
         )
 
-    if amount > MAX_TRANSFER_AMOUNT:
-        return cancelled(f"The maximum transfer amount is {MAX_TRANSFER_AMOUNT:,.2f}.")
+    if draft.get("currency") not in {"NGN", "USD"}:
+        draft["currency"] = await preferred_currency(state["user_id"], call_service)
+    if draft["currency"] == "NGN" and amount > MAX_TRANSFER_AMOUNT:
+        return cancelled(f"The maximum transfer amount is NGN {MAX_TRANSFER_AMOUNT:,.2f}.")
 
     draft["amount"] = str(amount)
     draft.setdefault("idempotency_key", str(uuid4()))
@@ -237,16 +245,25 @@ async def request_transfer_otp(state: AgentState) -> Command:
     draft = dict(state.get("transfer_draft") or {})
 
     draft.setdefault("idempotency_key", str(uuid4()))
+    if draft.get("currency") not in {"NGN", "USD"}:
+        draft["currency"] = await preferred_currency(state["user_id"], call_service)
     result = await payment_transfer(state, "POST", payload={
         "recipient_id": draft["recipient"]["id"], "amount": draft["amount"],
+        "currency": draft["currency"],
         "recipient_name": draft["recipient"].get("full_name") or draft["recipient"].get("name"),
         "idempotency_key": draft["idempotency_key"],
         "conversation_id": str(state["conversation_id"]),
     })
 
+    if not result.get("error") and draft["currency"] == "USD" and not result.get("amount_ngn"):
+        return Command(goto=END, update={"transfer_draft": draft, "messages": [AIMessage(
+            content="I couldn't verify the NGN debit for this USD transfer. Please check the transfer status before retrying.")]})
+    if not result.get("error"):
+        draft["amount_ngn"] = str(result.get("amount_ngn") or result.get("amount") or draft["amount"])
+        if result.get("currency") in {"NGN", "USD"}:
+            draft["currency"] = result["currency"]
+            draft["amount"] = str(result["amount"])
     if not result.get("error") and result.get("status") == "awaiting_confirmation":
-        # This flow requests an NGN amount; OTP entry remains the user's
-        # authorization. Confirmation starts OTP on the existing transfer.
         result = await payment_transfer(state, "POST", f"/{result['id']}/confirm")
 
     if result.get("error"):
@@ -276,18 +293,22 @@ async def confirm_transfer(state: AgentState) -> Command:
         {
             "question": (
                 f"Please confirm sending "
-                f"NGN {Decimal(draft['amount']):,.2f} to "
+                f"{draft.get('currency', 'NGN')} {Decimal(draft['amount']):,.2f} to "
                 f"{draft['recipient']['full_name']}. "
                 "I've sent an OTP to your email. "
-                "Your wallet is debited in NGN. Enter the OTP here, or type cancel or resend."
+                f"Your wallet debit is NGN {Decimal(draft.get('amount_ngn', draft['amount'])):,.2f}. Enter the OTP here, or type cancel or resend."
             ),
             "cards": [
                 {
                     "kind": "transfer_summary",
                     "recipient": draft["recipient"]["full_name"],
                     "recipient_email": draft["recipient"]["email_masked"],
-                    "amount": f"NGN {Decimal(draft['amount']):,.2f}",
-                }
+                    "amount": f"{draft.get('currency', 'NGN')} {Decimal(draft['amount']):,.2f}",
+                },
+                {"kind": "otp_actions", "actions": [
+                    {"label": "Cancel", "value": "cancel"},
+                    {"label": "Resend OTP", "value": "resend"},
+                ]},
             ],
         }
     )

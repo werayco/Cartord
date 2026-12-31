@@ -28,9 +28,9 @@ def payload(rate="1500.12345678", updated=NOW):
 class ConversionTests(unittest.TestCase):
     def test_direction_precision_and_rounding(self):
         result = convert_ngn(Decimal("3000.01"), "USD", Decimal("1500"))
-        self.assertEqual(result, {"ngn_amount": "3000.01", "currency": "USD", "amount": "2.00"})
+        self.assertEqual(result, {"ngn_amount": "3000.01", "currency": "USD", "amount": "2.0000"})
         self.assertEqual(convert_ngn(Decimal("1.005"), "NGN", None)["amount"], "1.01")
-        self.assertEqual(convert_ngn(Decimal("99999999999999.99"), "USD", Decimal("1"))["amount"], "99999999999999.99")
+        self.assertEqual(convert_ngn(Decimal("99999999999999.99"), "USD", Decimal("1"))["amount"], "99999999999999.9900")
 
     def test_fallbacks(self):
         for currency, rate in [("", Decimal("1500")), ("EUR", Decimal("1500")), ("USD", None)]:
@@ -163,7 +163,7 @@ class RateApiTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.get("/api/v1/exchange-rates")
         self.assertEqual(response.json()["rate"], "1500.00000000")
         response = await self.client.post("/api/v1/exchange-rates/convert", json={"amount_ngn": "3000.01", "currency": "USD"})
-        self.assertEqual(response.json()["amount"], "2.00")
+        self.assertEqual(response.json()["amount"], "2.0000")
         self.assertEqual(response.json()["ngn_amount"], "3000.01")
 
     async def test_reject_invalid_amounts(self):
@@ -205,7 +205,7 @@ class BuyerWalletApiTests(unittest.IsolatedAsyncioTestCase):
             body = response.json()
             self.assertEqual(body["current_balance"], "3000.01")
             self.assertEqual(body["currency"], "NGN")
-            self.assertEqual(body["display"]["amount"], "2.00")
+            self.assertEqual(body["display"]["amount"], "2.0000")
             self.assertTrue(body["display"]["approximate"])
             for stale in [None, SimpleNamespace(**{**vars(row), "source_updated_at": now - timedelta(hours=25)})]:
                 db.get.return_value = stale

@@ -1,5 +1,6 @@
 """Run: python -m unittest tests.test_order_detail_flow (no network required)."""
 import os
+from decimal import Decimal
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
@@ -28,6 +29,9 @@ with patch("app.services.llm_factory.get_chat_model", return_value=MagicMock()):
 
 class OrderDetailFlowTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        rate = patch.object(order_detail_flow, "display_rate", new=AsyncMock(return_value=("NGN", Decimal("1"))))
+        rate.start()
+        self.addCleanup(rate.stop)
         relevance = patch("app.core.utils.is_interrupt_reply_related", new=AsyncMock(return_value=True))
         relevance.start(); self.addCleanup(relevance.stop)
         self.user_id = str(uuid4())
@@ -51,6 +55,17 @@ class OrderDetailFlowTests(unittest.IsolatedAsyncioTestCase):
                 "messages": [HumanMessage(content=f"Show my order {order_id or ''}")],
                 "user_id": self.user_id,
             }, self.config)
+
+    async def test_order_details_convert_line_and_total_to_usd(self):
+        self.order["total_amount"] = "8.04"
+        self.order["order_items"] = [{"item_name": "Coffee", "item_quantity": 1, "item_amount": "8.04"}]
+        with patch.object(order_detail_flow, "call_service", new=AsyncMock(return_value=self.order)), patch.object(
+            order_detail_flow, "display_rate", new=AsyncMock(return_value=("USD", Decimal("1393.1858"))),
+        ):
+            result = await self.start(self.order_id)
+        reply = result["messages"][-1].content
+        self.assertEqual(reply.count("USD 0.0058"), 2)
+        self.assertNotIn("8.04", reply)
 
     async def test_classifier_routes_to_node_and_returns_all_items(self):
         with patch.object(order_detail_flow, "call_service", new=AsyncMock(return_value=self.order)) as request:

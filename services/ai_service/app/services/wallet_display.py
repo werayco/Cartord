@@ -46,7 +46,7 @@ async def fetch_wallet_display(user_id, call_service):
         amount = Decimal(str(display["amount"]))
         if not amount.is_finite() or display["currency"] not in ("NGN", "USD"):
             raise ValueError("Invalid wallet display")
-        return {"amount": format(amount, ".2f"), "currency": display["currency"]}
+        return {"amount": format(amount, ".4f" if display["currency"] == "USD" else ".2f"), "currency": display["currency"]}
     except (KeyError, TypeError, InvalidOperation, ValueError):
         return {"error": "Wallet balance unavailable."}
 
@@ -54,4 +54,5 @@ async def fetch_wallet_display(user_id, call_service):
 def wallet_balance_message(display):
     if display.get("error"):
         return "I couldn't check your wallet balance right now."
-    return f"Your wallet balance is {display['currency']} {Decimal(display['amount']):,.2f}."
+    places = 4 if display["currency"] == "USD" else 2
+    return f"Your wallet balance is {display['currency']} {Decimal(display['amount']):,.{places}f}."

@@ -1,4 +1,3 @@
-"""Persist inventory finalization; historical orders are not replayed."""
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
@@ -10,7 +9,7 @@ depends_on = None
 
 
 def upgrade():
-    # Local startup may have created the additive table already.
+
     if sa.inspect(op.get_bind()).has_table("inventory_finalizations"):
         return
     op.create_table("inventory_finalizations",

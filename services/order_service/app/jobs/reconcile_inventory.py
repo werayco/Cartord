@@ -1,4 +1,3 @@
-"""Read-only report by default; --retry-due republishes existing pending commands."""
 import argparse
 import asyncio
 import json
@@ -36,6 +35,6 @@ async def main(retry):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description='Read-only report by default; --retry-due republishes existing pending commands.')
     parser.add_argument("--retry-due", action="store_true")
     asyncio.run(main(parser.parse_args().retry_due))

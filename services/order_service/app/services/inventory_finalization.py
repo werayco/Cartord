@@ -1,4 +1,3 @@
-"""Durable stock commands: the operation and every publication live in PostgreSQL."""
 import asyncio
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
@@ -25,7 +24,7 @@ async def initialize(payment_event, db, action):
         if order is None:
             raise ValueError("Payment references an unknown order")
         if order.status != OrderStatus.PENDING:
-            # Never infer that a legacy final order still needs a stock mutation.
+
             return
         quantities = {}
         for item in order.order_items or [{"sku": order.sku, "item_quantity": order.quantity}]:
@@ -40,7 +39,7 @@ async def initialize(payment_event, db, action):
         order.status = OrderStatus.CONFIRMED if action == "commit" else OrderStatus.CANCELLED
         db.add(operation)
         db.add(request_event(operation))
-        # Context manager commits status, durable operation, and outbox together.
+
 
 
 async def acknowledge(event, db):
@@ -67,7 +66,7 @@ async def retry_due(db, now=None):
             InventoryOperation.status == "pending", InventoryOperation.next_attempt_at <= now
         ).order_by(InventoryOperation.next_attempt_at).limit(50).with_for_update(skip_locked=True))).scalars().all()
         for operation in operations:
-            # A fresh outbox row is required: Debezium routes INSERTs, not a retry flag.
+
             db.add(request_event(operation))
             operation.attempts += 1
             operation.next_attempt_at = now + timedelta(seconds=min(300, 30 * 2 ** min(operation.attempts - 1, 4)))

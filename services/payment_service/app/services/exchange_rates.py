@@ -109,7 +109,7 @@ def convert_ngn(amount: Decimal, currency: str, rate: Decimal | None):
     value = amount / rate if currency == "USD" else amount
     return {"ngn_amount": format(amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f"),
             "currency": currency,
-            "amount": format(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f")}
+            "amount": format(value.quantize(Decimal("0.0001" if currency == "USD" else "0.01"), rounding=ROUND_HALF_UP), "f")}
 
 
 async def wallet_display(db, amount, currency, max_age_hours):

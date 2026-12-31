@@ -16,6 +16,21 @@ from app.core.schemas import IntentClassification
 
 
 class TransactionToolsTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        preference = patch("app.services.money_display.preferred_currency", new=AsyncMock(return_value="NGN"))
+        preference.start()
+        self.addCleanup(preference.stop)
+
+    async def test_payment_amount_is_rendered_without_model_relabelling(self):
+        details = {"payment_id": str(uuid4()), "order_id": str(uuid4()),
+                   "amount": "0.01", "currency": "USD", "status": "SUCCESS"}
+        with patch.object(customer_agent, "get_chat_model") as model:
+            result = await customer_agent.Agent({"messages": [ToolMessage(
+                content=json.dumps(details), name="get_payment_status", tool_call_id="payment",
+            )]}, {})
+        model.assert_not_called()
+        self.assertIn("USD 0.01", result["messages"][0].content)
+
     async def test_usd_product_search_tool_delegates_currency_conversion(self):
         from decimal import Decimal
         with patch.object(tools, "get_stream_writer", return_value=lambda _: None), patch.object(

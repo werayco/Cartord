@@ -1,4 +1,4 @@
-from tests import test_finalization_postgres  # Offline settings only.
+from tests import test_finalization_postgres
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 from app.services.finalization_consumer import KafkaConsumer

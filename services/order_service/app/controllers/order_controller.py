@@ -204,7 +204,10 @@ class OrderController:
                 else:
                     successful.append(order_info)
 
-            total_spend = sum(order.total_amount for order in delivered)
+            paid_orders = [order for order in orders if order.status in {
+                OrderStatus.CONFIRMED, OrderStatus.SHIPPED, OrderStatus.DELIVERED,
+            }]
+            total_spend = sum((order.total_amount for order in paid_orders), Decimal("0.00"))
 
             product_quantities = {}
 
