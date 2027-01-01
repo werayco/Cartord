@@ -17,6 +17,7 @@ from app.core.config import settings
 from app.db.session import Base, engine
 
 from app.routers import admin_router, inventory_router
+from app.routers.wishlist import wishlist_router
 
 from app.services.telemetry import setup_telemetry
 
@@ -69,5 +70,6 @@ async def root():
 
 
 app.include_router(inventory_router)
+app.include_router(wishlist_router)
 
 app.include_router(admin_router)

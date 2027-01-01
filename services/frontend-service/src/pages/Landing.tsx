@@ -1,5 +1,6 @@
-﻿import { useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate, useOutletContext } from "react-router-dom";
+﻿import { LivingSearch, LivingRoom } from "../components/HomeDiscovery";
+import { type ReactNode } from "react";
+import { Link, useOutletContext } from "react-router-dom";
 import { Icon, type IconName } from "../components/ui/Icon";
 
 const categories = [
@@ -25,44 +26,27 @@ const shopSearch = (query: string) => query ? `/shop?q=${encodeURIComponent(quer
 const arrow = "grid h-9 w-9 shrink-0 place-items-center rounded-full landing-secondary";
 
 export default function Landing() {
-  const navigate = useNavigate();
+
   const navigation = useOutletContext<ReactNode>();
-  const [q, setQ] = useState("");
-
-  function search(event: FormEvent) {
-    event.preventDefault();
-    navigate(shopSearch(q.trim()));
-  }
-
   return (
     <>
       {navigation}
       <div className="mx-auto max-w-7xl px-4 sm:px-8 lg:px-10">
-        <section className="landing-entrance pb-8 pt-8 text-center sm:pb-12 sm:pt-12">
-          <h1 className="mx-auto max-w-4xl text-balance text-[2.65rem] font-semibold leading-[1.04] tracking-[-0.065em] sm:text-6xl lg:text-7xl">
-            Find pieces that fit the way you live
+        <section className="home-atmosphere landing-entrance pb-8 pt-8 text-center sm:pb-12 sm:pt-12">
+          <h1 className="mx-auto max-w-4xl text-balance text-[2.65rem] font-semibold leading-[1.04] tracking-[-0.03em] sm:text-6xl lg:text-7xl">
+            Find pieces that <span className="home-headline-accent">fit the way you live</span>
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-pretty text-sm leading-relaxed landing-muted sm:text-base">
             Shop furniture, tech, and everyday essentials from independent sellers on Cartord.
           </p>
-          <form onSubmit={search} role="search" className="mx-auto mt-6 flex max-w-md items-center gap-2 rounded-full border landing-border landing-surface p-1.5 focus-within:ring-2 focus-within:ring-brand-500/30">
-            <Icon name="search" size={17} className="ml-2 shrink-0 landing-muted" />
-            <input value={q} onChange={(event) => setQ(event.target.value)} aria-label="Search products" placeholder="Search for products" type="search" className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm landing-placeholder focus:outline-none" />
-            <button type="submit" className="rounded-full landing-secondary px-4 py-2.5 text-xs font-semibold sm:px-5">Search</button>
-          </form>
+          <LivingSearch />
         </section>
 
-        <section aria-label="Explore the marketplace" className="grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
-          <Link to="/shop" className="group relative isolate flex min-h-[19rem] items-end overflow-hidden rounded-3xl bg-slate-700 p-4 sm:min-h-[25rem] sm:p-6">
-            <img src="/cartord-editorial-living.jpg" alt="Slate-blue sofa and oak furniture in a sunlit living room" fetchPriority="high" className="absolute inset-0 -z-10 h-full w-full object-cover object-[50%_62%] motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.03]" />
-            <span className="ml-auto inline-flex items-center gap-3 rounded-full bg-slate-950 px-2 py-1.5 pl-4 text-sm font-semibold text-white shadow-lg">
-              Shop the marketplace
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-white text-slate-950"><Icon name="arrow" size={15} className="-rotate-45" /></span>
-            </span>
-          </Link>
+        <section aria-label="Explore the marketplace" className="home-bento grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+          <LivingRoom />
           <div className="grid grid-cols-2 gap-4 md:grid-cols-1 md:grid-rows-2">
             {[categories[0], categories[2]].map(({ title, query, position }) => (
-              <Link key={query} to={shopSearch(query)} className="group flex min-h-0 flex-col overflow-hidden rounded-2xl landing-soft">
+              <Link key={query} to={shopSearch(query)} className="home-category group relative flex min-h-0 flex-col overflow-hidden rounded-2xl landing-soft">
                 <div aria-hidden="true" className="editorial-category-image min-h-24 flex-1 sm:min-h-32" style={{ backgroundPosition: `${position} 55%` }} />
                 <div className="flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-semibold">
                   {title}<Icon name="arrow" size={15} className="shrink-0 -rotate-45" />

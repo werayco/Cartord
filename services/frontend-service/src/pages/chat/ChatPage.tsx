@@ -1,4 +1,4 @@
-import { ThemeToggle } from "../../components/ui/ThemeToggle";
+﻿import { ThemeToggle } from "../../components/ui/ThemeToggle";
 import { RouteContent } from "../../components/layout/RouteContent";
 import { SidebarDrawer } from "../../components/layout/SidebarDrawer";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
@@ -8,7 +8,6 @@ import { tokenStore } from "../../api/tokenStore";
 import type { Product } from "../../api/types";
 import { useAuth } from "../../context/AuthContext";
 import { useOnboarding } from "../../context/OnboardingContext";
-import { useCurrency } from "../../context/CurrencyContext";
 import { usePersisted } from "../../hooks/usePersisted";
 import { useSpeechToText } from "../../hooks/useSpeechToText";
 import { ProductCard } from "../../components/ProductCard";
@@ -85,8 +84,8 @@ function groupHistory(chats: Conversation[]) {
 const newConversation = (): Conversation => ({ id: uid(), title: "New chat", updatedAt: Date.now(), messages: [] });
 
 export default function ChatPage() {
-  const formatCurrency = useCurrency();
   const location = useLocation();
+  const openFresh = (location.state as { newConversation?: boolean } | null)?.newConversation === true;
   const { user, role, logout } = useAuth();
   const { profile } = useOnboarding();
   const displayName = profile?.preferred_name.trim() || user?.name || user?.username;
@@ -100,6 +99,8 @@ export default function ChatPage() {
   const [sidebar, setSidebar] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [accountMenu, setAccountMenu] = useState(false);
+  const [historySearch, setHistorySearch] = useState("");
+  const [searchingHistory, setSearchingHistory] = useState(false);
   const [copyStatus, setCopyStatus] = useState<{ id: string; label: string } | null>(null);
   const socket = useRef<ChatSocket | null>(null);
   const activeRef = useRef<string | null>(null);
@@ -361,8 +362,8 @@ export default function ChatPage() {
   }, [onMessage]);
 
   useEffect(() => {
-    if (!activeId && chats.length > 0) setActiveId(chats[0].id);
-  }, [chats, activeId]);
+    if (!openFresh && !activeId && chats.length > 0) setActiveId(chats[0].id);
+  }, [chats, activeId, openFresh]);
 
   useEffect(() => {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -452,14 +453,19 @@ export default function ChatPage() {
     }
   };
 
+  const renameChat = (id: string, currentTitle: string) => {
+    const title = window.prompt("Rename chat", currentTitle)?.trim();
+    if (title) setChats((all) => all.map((chat) => chat.id === id ? { ...chat, title: title.slice(0, 100) } : chat));
+  };
+
   const deleteChat = (id: string) => {
     setChats((all) => all.filter((c) => c.id !== id));
     if (activeId === id) setActiveId(null);
   };
 
-  const statusLabel = status === "open" ? "Online" : status === "connecting" ? "Connecting…" : "Reconnecting…";
+  const statusLabel = status === "open" ? "Online" : status === "connecting" ? "Connecting..." : "Reconnecting...";
 
-  const history = groupHistory(chats);
+  const history = groupHistory(chats.filter((chat) => chat.title.toLowerCase().includes(historySearch.toLowerCase())));
 
   const copyReply = async (message: Message) => {
     try {
@@ -485,42 +491,51 @@ export default function ChatPage() {
   };
 
   const list = (
-    <div className="chat-sidebar-panel flex h-full min-h-0 flex-col rounded-2xl bg-surface p-3">
+    <div className="chat-sidebar-panel flex h-full min-h-0 flex-col bg-surface p-4">
       <div className="flex items-center justify-between gap-2 px-1 py-2">
         <Logo to={homeFor(role)} />
+        <div className="ml-auto flex items-center">
+          <button type="button" onClick={() => { setSearchingHistory((value) => !value); setHistorySearch(""); }} className="rounded-full p-2 text-ink/60 hover:bg-ink/5" aria-label="Search chats" aria-expanded={searchingHistory}><Icon name="search" size={20} /></button>
+          <button type="button" onClick={() => setCollapsed(true)} className="hidden rounded-full p-2 text-ink/60 hover:bg-ink/5 lg:inline-flex" aria-label="Collapse chat sidebar"><Icon name="panelLeft" size={20} /></button>
+        </div>
         <button type="button" onClick={() => setSidebar(false)} className="rounded-md p-2 hover:bg-ink/5 lg:hidden" aria-label="Close chats">
           <Icon name="x" size={16} />
         </button>
       </div>
+      {searchingHistory && <input autoFocus value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} aria-label="Search conversation history" placeholder="Search chats" className="mt-3 w-full rounded-full border border-ink/10 bg-transparent px-4 py-2 text-sm" />}
       <nav aria-label="Chat actions" className="mt-4 space-y-1">
+        <button type="button" onClick={startNew} className="chat-new-action flex w-full items-center gap-3 rounded-full px-4 py-3 text-sm">
+          <Icon name="edit" size={20} /> New chat
+        </button>
         <Link to={homeFor(role)} className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-ink/5">
           <Icon name="arrow" size={15} className="rotate-180" /> Back
         </Link>
-        <button type="button" onClick={startNew} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-ink/5">
-          <Icon name="edit" size={15} /> New chat
-        </button>
       </nav>
-      <nav aria-label="Conversation history" className="mt-5 flex-1 space-y-5 overflow-y-auto px-1 pb-2">
+      <nav aria-label="Conversation history" className="chat-history mt-6 flex-1 space-y-7 overflow-y-auto px-1 pb-2">
         {!chats.length && <p className="px-1 text-xs text-ink/60">Your conversations will appear here.</p>}
         {historyLabels.map((label) => history[label].length > 0 && (
           <div key={label}>
             <h2 className="mb-1 px-1 text-xs font-medium text-ink/55">{label}</h2>
             <ul className="space-y-0.5">
               {history[label].map((chat) => (
-                <li key={chat.id} className={`group flex items-center rounded-lg hover:bg-ink/5 ${chat.id === activeId ? "bg-ink/5" : ""}`}>
+                <li key={chat.id} className={`chat-history-item group flex items-center rounded-lg hover:bg-ink/5 ${chat.id === activeId ? "chat-history-active" : ""}`}>
                   <button type="button" onClick={() => { setActiveId(chat.id); setSidebar(false); }} aria-current={chat.id === activeId ? "true" : undefined} title={chat.title} className="min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-left text-sm">
                     {chat.title}
                   </button>
-                  <button type="button" onClick={() => deleteChat(chat.id)} className="mr-1 rounded-md p-1.5 text-ink/55 hover:bg-surface hover:text-red-700 lg:opacity-0 lg:focus:opacity-100 lg:group-hover:opacity-100" aria-label={`Delete chat ${chat.title}`}>
-                    <Icon name="trash" size={13} />
-                  </button>
+                  <details className="chat-history-actions" onKeyDown={(event) => { if (event.key === "Escape") event.currentTarget.open = false; }}>
+                    <summary aria-label={`Actions for ${chat.title}`} title="Chat actions">•••</summary>
+                    <div className="chat-history-menu">
+                      <button type="button" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); renameChat(chat.id, chat.title); }}><Icon name="edit" size={13} /> Rename</button>
+                      <button type="button" onClick={() => deleteChat(chat.id)}><Icon name="trash" size={13} /> Delete</button>
+                    </div>
+                  </details>
                 </li>
               ))}
             </ul>
           </div>
         ))}
       </nav>
-      <div className="relative mt-3 border-t border-ink/10 pt-3">
+      <div className="chat-sidebar-account relative mt-3 py-3">
         {accountMenu && (
           <div className="absolute bottom-[calc(100%+0.5rem)] left-0 right-0 z-20 rounded-xl border border-ink/10 bg-surface p-1.5 shadow-xl" role="menu">
             <Link to={role === "seller" ? "/seller/profile" : "/buyer/profile"} onClick={() => setAccountMenu(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-ink/5" role="menuitem">
@@ -549,30 +564,34 @@ export default function ChatPage() {
 
   return (
     <RouteContent className="chat-reference fluid-backdrop flex h-dvh w-full overflow-hidden bg-canvas">
-      <aside id="chat-sidebar" aria-hidden={collapsed} {...(collapsed && { inert: "" })} data-collapsed={collapsed} className="chat-sidebar sidebar-clip hidden shrink-0 lg:block">
-        <div className="h-full w-48 p-2">{list}</div>
+      <aside id="chat-sidebar" aria-label="Chat sidebar" data-collapsed={collapsed} className="chat-sidebar sidebar-clip hidden shrink-0 lg:block">
+        {collapsed ? (
+          <div className="chat-sidebar-rail flex h-full flex-col items-center gap-3 py-4">
+            <button type="button" onClick={() => setCollapsed(false)} className="chat-rail-logo relative grid h-12 w-12 place-items-center rounded-full hover:bg-ink/10" aria-label="Open sidebar" title="Open sidebar" aria-expanded={false} aria-controls="chat-sidebar">
+              <img src="/cartord-icon.svg" alt="" className="chat-rail-mark w-8" />
+              <Icon name="panelLeft" size={22} className="chat-rail-expand absolute" />
+            </button>
+            <button type="button" onClick={startNew} className="grid h-11 w-11 place-items-center rounded-full bg-ink/5 hover:bg-ink/10" aria-label="New chat" title="New chat"><Icon name="edit" size={22} /></button>
+            <button type="button" onClick={() => { setCollapsed(false); setSearchingHistory(true); }} className="grid h-11 w-11 place-items-center rounded-full hover:bg-ink/10" aria-label="Search chats" title="Search chats"><Icon name="search" size={22} /></button>
+            <Link to={homeFor(role)} className="grid h-11 w-11 place-items-center rounded-full hover:bg-ink/10" aria-label="Back to dashboard" title="Back to dashboard"><Icon name="home" size={22} /></Link>
+            <div className="mt-auto flex flex-col items-center gap-4">
+              <button type="button" onClick={() => { setCollapsed(false); setAccountMenu(true); }} className="grid h-11 w-11 place-items-center rounded-full hover:bg-ink/10" aria-label="Account settings" title="Account settings"><Icon name="settings" size={22} /></button>
+              <Link to={role === "seller" ? "/seller/profile" : "/buyer/profile"} aria-label="Profile" title={user?.name || user?.username || "Profile"} className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-brand-600 text-sm font-semibold text-white">
+                {user?.profile_picture_url ? <img src={user.profile_picture_url} alt="" className="h-full w-full object-cover" /> : (user?.name || user?.username || "?").slice(0, 1).toUpperCase()}
+              </Link>
+            </div>
+          </div>
+        ) : <div className="chat-sidebar-content h-full">{list}</div>}
       </aside>
       <SidebarDrawer open={sidebar} label="Chats" onClose={() => setSidebar(false)}>{list}</SidebarDrawer>
 
-      <section className={`chat-reference-main relative flex min-w-0 flex-1 flex-col bg-[radial-gradient(ellipse_at_45%_85%,var(--chat-glow),transparent_75%)] ${switchingChat ? "chat-switching" : ""}`}>
+      <section className={`chat-reference-main relative flex min-w-0 flex-1 flex-col bg-[radial-gradient(ellipse_at_45%_85%,var(--chat-glow),transparent_75%)] ${!active || active.messages.length === 0 ? "chat-is-empty" : ""} ${switchingChat ? "chat-switching" : ""}`}>
         <header className="flex items-center gap-2 px-2 py-3 sm:px-4">
           <button type="button" className="rounded-lg p-2 hover:bg-ink/5 lg:hidden" onClick={() => setSidebar(true)} aria-label="Open chats" aria-expanded={sidebar}>
             <Icon name="menu" size={20} />
           </button>
-          <button
-            type="button"
-            className="hidden rounded-lg p-2 hover:bg-ink/5 lg:inline-flex"
-            onClick={() => setCollapsed((value) => !value)}
-            aria-controls="chat-sidebar"
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? "Expand chat sidebar" : "Collapse chat sidebar"}
-            title={collapsed ? "Expand chat sidebar" : "Collapse chat sidebar"}
-          >
-            <Icon name="panelLeft" size={20} />
-          </button>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">AI Assistant</h1>
           <p role="status" className="ml-auto flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1.5 text-xs text-ink/70">
-            <span className={`h-1.5 w-1.5 rounded-full ${status === "open" ? "bg-emerald-500" : "bg-amber-500"}`} />
+            <span className={`h-1.5 w-1.5 rounded-full ${status === "open" ? "chat-online-dot bg-emerald-500" : "bg-amber-500"}`} />
             {statusLabel}
           </p>
           <button
@@ -591,9 +610,9 @@ export default function ChatPage() {
           <div className="mx-auto max-w-[38rem] space-y-5 pb-4 pt-6 sm:pt-10">
             {(!active || active.messages.length === 0) && (
               <div className="mx-auto mt-8 max-w-md text-center">
-                <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-surface text-ink/70"><Icon name="chat" size={26} /></span>
-                <h2 className="mt-4 text-xl font-semibold">{welcomeGreeting}{displayName ? `, ${displayName}` : ""}?</h2>
-                <p className="mt-1 text-sm text-ink/60">Ask about products, compare options, or get answers about orders and returns.</p>
+                
+                <h2 className="chat-welcome-title mt-5 text-xl font-semibold">{welcomeGreeting}{displayName ? `, ${displayName}` : ""}?</h2>
+                <p className="chat-welcome-subtitle mt-2 text-sm text-ink/60">Ask about products, compare options, or get answers about orders and returns.</p>
               </div>
             )}
             {active?.messages.map((m) => (
@@ -663,7 +682,7 @@ export default function ChatPage() {
               onKeyDown={onKey}
               rows={2}
               aria-label="Message"
-              placeholder={speech.listening ? "Listening…" : "How can I help you?"}
+              placeholder={speech.listening ? "Listeningâ€¦" : "How can I help you?"}
               className="block w-full resize-y rounded-lg bg-transparent px-1.5 py-1 text-sm placeholder:text-ink/55"
               style={{ maxHeight: "8rem" }}
             />
@@ -674,11 +693,11 @@ export default function ChatPage() {
             )}
             <div className="mt-1 flex items-center justify-between gap-3">
               <span className="flex items-center gap-1.5 pl-1.5 text-xs font-medium text-ink/70">
-                <Icon name="star" size={14} /> AI Assistant
+                <Icon name="shield" size={14} /> Shopping & account help
                 {speech.listening && (
                   <span className="ml-1 inline-flex items-center gap-1 text-red-500">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
-                    Listening…
+                    Listeningâ€¦
                   </span>
                 )}
               </span>
@@ -705,11 +724,11 @@ export default function ChatPage() {
                   <Icon name="mic" size={17} />
                 </button>
                 {waiting ? (
-                  <button type="button" onClick={stopResponse} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-500 text-slate-950 shadow-sm hover:bg-amber-400" aria-label="Stop response" title="Stop response">
+                  <button type="button" onClick={stopResponse} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-500 text-white shadow-sm hover:bg-emerald-600" aria-label="Stop response" title="Stop response">
                     <span className="h-3.5 w-3.5 rounded-sm bg-current" />
                   </button>
                 ) : (
-                  <button type="submit" disabled={!draft.trim() || status !== "open"} className="grid h-8 w-8 shrink-0 place-items-center action-primary rounded-lg bg-brand-600 text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send message">
+                  <button type="submit" disabled={!draft.trim() || status !== "open"} className="chat-send-button grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white disabled:cursor-not-allowed" aria-label="Send message">
                     <Icon name="arrow" size={17} className="-rotate-90" />
                   </button>
                 )}
@@ -717,9 +736,18 @@ export default function ChatPage() {
             </div>
           </form>
           {(!active || active.messages.length === 0) && (
-            <div className="mx-auto mt-4 flex max-w-3xl flex-wrap justify-center gap-2">
-              {[`Show me products under ${formatCurrency("50000")}`, "How do I return an item?", "I want to make a transfer"].map((s) => (
-                <button key={s} onClick={() => setDraft(s)} className="rounded-full border border-ink/10 bg-surface px-3 py-1.5 text-sm hover:border-ink/40">{s}</button>
+            <div className="chat-starters mx-auto mt-4 grid max-w-3xl grid-cols-1 gap-2 sm:grid-cols-2">
+              {[
+                { title: "Find products", prompt: "Show me hoodies under USD xxxx", icon: "search" as const },
+                { title: "Track an order", prompt: "what is the status of my order?", icon: "package" as const },
+                { title: "Wallet & transfers", prompt: "I want to make a transfer", icon: "wallet" as const },
+                { title: "Returns & help", prompt: "How do I return an item?", icon: "chat" as const },
+              ].map(({title, prompt, icon}) => (
+                <button type="button" key={title} onClick={() => { setDraft(prompt); document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')?.focus(); }} className="chat-starter-card">
+                  <span className="chat-starter-icon"><Icon name={icon} size={17} /></span>
+                  <span><strong>{title}</strong><small>{prompt}</small></span>
+                  <Icon name="arrow" size={14} className="chat-starter-arrow" />
+                </button>
               ))}
             </div>
           )}

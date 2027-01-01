@@ -11,6 +11,7 @@ export function AssistantShortcut() {
   return (
     <Link
       to="/chat"
+      state={{ newConversation: true }}
       aria-label="Open AI assistant"
       title="Cartord AI"
       className="assistant-shortcut action-primary fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full text-white shadow-xl transition hover:scale-105 focus:outline-none focus:ring-4 focus:ring-brand-300"

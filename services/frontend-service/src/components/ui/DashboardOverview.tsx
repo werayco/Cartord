@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Skeleton } from "./feedback";
 
-export const overviewPanel = "min-w-0 rounded-2xl border border-ink/5 bg-surface p-4";
+export const overviewPanel = "min-w-0 rounded-2xl border border-ink/10 bg-surface p-4";
 
 export function DashboardOverview({ title, action, children }: {
   title: string;
@@ -9,7 +9,7 @@ export function DashboardOverview({ title, action, children }: {
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-[100rem] space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3 pb-1">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
         {action}

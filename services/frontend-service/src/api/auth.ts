@@ -17,16 +17,22 @@ export type RegisterSeller = Omit<RegisterBuyer, "shipping_address">;
 
 export const authApi = {
   async createBuyerProfilePictureUpload(content_type: string, file_size: number) {
-    return request("auth", `${base}/buyer/profile-picture/upload-url`, {
+    return request<{ upload_url: string; object_key: string; content_type: string }>("auth", `${base}/buyer/profile-picture/upload-url`, {
       method: "POST",
       body: { content_type, file_size },
     });
   },
   async completeBuyerProfilePictureUpload(object_key: string, content_type: string, file_size: number) {
-    return request("auth", `${base}/buyer/profile-picture/complete`, {
+    return request<{ profile_picture_url?: string }>("auth", `${base}/buyer/profile-picture/complete`, {
       method: "POST",
       body: { object_key, content_type, file_size },
     });
+  },
+  async createSellerProfilePictureUpload(content_type: string, file_size: number) {
+    return request<{ upload_url: string; object_key: string; content_type: string }>("auth", `${base}/seller/profile-picture/upload-url`, { method: "POST", body: { content_type, file_size } });
+  },
+  async completeSellerProfilePictureUpload(object_key: string, content_type: string, file_size: number) {
+    return request("auth", `${base}/seller/profile-picture/complete`, { method: "POST", body: { object_key, content_type, file_size } });
   },
   async login(role: Role, username: string, password: string) {
     const data = await request("auth", `${base}/${seg(role)}/login`, {
@@ -51,6 +57,9 @@ export const authApi = {
 
   updateBuyer: (patch: Partial<Pick<SessionUser, "name" | "email" | "username" | "shipping_address" | "phone_number" | "profile_picture_url">>) =>
     request("auth", `${base}/buyer/update`, { method: "PATCH", body: patch }),
+
+  updateSeller: (patch: Partial<Pick<SessionUser, "name" | "email" | "phone_number">>) =>
+    request("auth", `${base}/seller/update`, { method: "PATCH", body: patch }),
 
   requestVerification: (role: Role) =>
     request("auth", `${base}/${seg(role)}/verification/request`, { method: "POST" }),

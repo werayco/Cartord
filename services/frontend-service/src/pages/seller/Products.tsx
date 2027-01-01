@@ -10,9 +10,10 @@ import { ConfirmModal } from "../../components/ui/Modal";
 import { PageHeader } from "../../components/ui/StatCard";
 import { EmptyState, ErrorState, InlineError, Skeleton } from "../../components/ui/feedback";
 import { StockBadge } from "../../components/ProductCard";
-import { money } from "../../lib/format";
+import { useCurrency } from "../../context/CurrencyContext";
 
 export default function SellerProducts() {
+  const money = useCurrency();
   const { data, loading, error, reload } = useAsync((s) => inventoryApi.list(s), []);
   const [toDelete, setToDelete] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState(false);

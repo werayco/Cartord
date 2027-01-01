@@ -1,3 +1,5 @@
+﻿import { useState } from "react";
+import { SignInHero } from "./SignInHero";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { RouteContent } from "./RouteContent";
 import { Link, Outlet, useMatch } from "react-router-dom";
@@ -13,6 +15,7 @@ const highlights: { icon: IconName; text: string }[] = [
 
 export function AuthLayout() {
   const { darkMode } = useTheme();
+  const [loginRole, setLoginRole] = useState<"buyer" | "seller">("buyer");
   const signIn = useMatch("/signin");
   const signUp = useMatch("/signup");
   const forgotPassword = useMatch("/forgot-password");
@@ -20,7 +23,7 @@ export function AuthLayout() {
 
   if (signIn || signUp || forgotPassword) {
     return (
-      <div className={`auth-layout fluid-backdrop relative min-h-dvh bg-surface ${showDashboardPreview ? "auth-account" : ""}`}>
+      <div className={`auth-layout fluid-backdrop relative min-h-dvh bg-surface ${signIn || signUp ? "signin-revamp" : ""} ${showDashboardPreview ? "auth-account" : ""}`}>
         <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
           {!showDashboardPreview && <Logo />}
           <div className="ml-auto flex items-center gap-3">
@@ -33,7 +36,7 @@ export function AuthLayout() {
           </div>
         </header>
         <main className="grid min-h-dvh md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          {showDashboardPreview ? (
+          {signIn || signUp ? <SignInHero role={loginRole} /> : showDashboardPreview ? (
             <aside className={`auth-dashboard-panel relative isolate my-5 ml-5 hidden flex-col justify-center overflow-hidden rounded-2xl px-7 pb-8 pt-24 md:flex lg:my-6 lg:ml-6 lg:px-12 ${darkMode ? "bg-white text-fixed-ink" : "bg-fixed-ink text-white"}`}>
               <div aria-hidden="true" className={`pointer-events-none absolute -right-32 -top-32 -z-10 h-[32rem] w-[32rem] rounded-full border-[70px] ${darkMode ? "border-slate-100" : "border-white/5"}`} />
               <div aria-hidden="true" className={`pointer-events-none absolute -bottom-40 -left-32 -z-10 h-[32rem] w-[32rem] rotate-12 rounded-[5rem] border-[65px] ${darkMode ? "border-slate-100" : "border-white/5"}`} />
@@ -44,7 +47,7 @@ export function AuthLayout() {
                   <img src="/auth-dashboard-preview.png" width={1440} height={1080} alt="" aria-hidden="true" className={`auth-dashboard-image col-start-1 row-start-1 mx-auto max-h-[40dvh] w-auto max-w-full rounded-xl border border-white/20 shadow-2xl ${darkMode ? "opacity-0" : "opacity-100"}`} />
                   <img src="/auth-dashboard-preview-dark.png" width={1440} height={1080} alt="" aria-hidden="true" className={`auth-dashboard-image col-start-1 row-start-1 mx-auto max-h-[40dvh] w-auto max-w-full rounded-xl border border-slate-200 shadow-2xl ${darkMode ? "opacity-100" : "opacity-0"}`} />
                 </div>
-                <figcaption className={`mt-4 text-center text-xs ${darkMode ? "text-slate-500" : "text-white/65"}`}>A little preview of your dashboard · Sample data</figcaption>
+                <figcaption className={`mt-4 text-center text-xs ${darkMode ? "text-slate-500" : "text-white/65"}`}>A little preview of your dashboard Â· Sample data</figcaption>
               </figure>
             </aside>
           ) : (
@@ -65,7 +68,7 @@ export function AuthLayout() {
                   </div>
                 </div>
                 <div className="flex justify-between border-t border-dashed border-ink/15 pt-3 text-sm">
-                  <span className="text-ink/65">Subtotal</span><span className="font-semibold">₦8,500</span>
+                  <span className="text-ink/65">Subtotal</span><span className="font-semibold">â‚¦8,500</span>
                 </div>
               </div>
               <div className="absolute -right-4 top-2 flex rotate-6 items-center gap-2 rounded-full border border-brand-100 bg-surface px-3 py-2 text-xs font-semibold text-accent shadow-card">
@@ -75,7 +78,7 @@ export function AuthLayout() {
           </aside>
           )}
           <RouteContent className="grid min-w-0 place-items-center px-6 pb-10 pt-24 sm:px-12 lg:pb-14">
-            <Outlet />
+            <Outlet context={{ loginRole, setLoginRole }} />
           </RouteContent>
         </main>
       </div>
@@ -106,7 +109,7 @@ export function AuthLayout() {
           </ul>
         </aside>
         <RouteContent className="mx-auto w-full max-w-md">
-          <Outlet />
+          <Outlet context={{ loginRole, setLoginRole }} />
         </RouteContent>
         </main>
     </div>

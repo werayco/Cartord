@@ -11,9 +11,12 @@ import { ChangePasswordCard } from "../shared/AccountSecurity";
 import { email as isEmail, hasErrors, required, type Errors } from "../../lib/validate";
 import { initials } from "../../lib/format";
 import { Icon } from "../../components/ui/Icon";
+import { useOnboarding } from "../../context/OnboardingContext";
 
 export default function BuyerProfile() {
   const { user, reloadUser } = useAuth();
+  const { profile } = useOnboarding();
+  const preferenceTags = [...(profile?.preferences.categories ?? []), ...(profile?.preferences.priorities ?? [])].slice(0, 4);
   const [form, setForm] = useState({ name: "", email: "", shipping_address: "", phone_number: "", profile_picture_url: "" });
   const [errors, setErrors] = useState<Errors>({});
   const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});
@@ -96,15 +99,18 @@ export default function BuyerProfile() {
   };
 
   return (
-    <>
-      <PageHeader title="My profile" subtitle="Manage your account information." />
-      <section className="card flex flex-wrap items-center justify-between gap-4 p-6">
-        <div><h2 className="font-semibold">Your shopping preferences</h2><p className="mt-1 text-sm text-ink/65">Update your interests, budget, and the recommendations you want to see.</p></div>
-        <Link to="/onboarding" state={{ returnTo: "/buyer/profile" }} className="rounded-full bg-fixed-ink px-5 py-3 text-sm font-semibold text-white">Personalize Cartord</Link>
+    <div className="buyer-profile space-y-4">
+      <PageHeader title="My profile" subtitle="Manage your account, security, and preferences." />
+      <section className="profile-preferences flex flex-wrap items-center justify-between gap-4 rounded-xl border border-ink/10 p-5">
+        <div className="min-w-0"><h2 className="text-sm font-semibold">Shopping preferences</h2><div className="mt-2 flex flex-wrap gap-2">{preferenceTags.length ? preferenceTags.map((tag, index) => <span key={`${tag}-${index}`} className="rounded-full border border-ink/10 bg-surface/70 px-2.5 py-1 text-xs text-ink/70">{tag.replaceAll("_", " ")}</span>) : <p className="text-sm text-ink/60">Choose your interests, budget, and recommendations.</p>}</div></div>
+        <Link to="/onboarding" state={{ returnTo: "/buyer/profile" }} className="profile-personalize shrink-0 rounded-lg px-4 py-2.5 text-xs font-semibold">Personalize Cartord</Link>
       </section>
       {!user?.is_verified && <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><p className="font-semibold">Your email is not verified.</p><p className="mt-1">Request a verification email, then check your inbox and spam folder.</p><button type="button" className="mt-2 font-semibold underline" onClick={() => authApi.requestVerification("buyer").then(() => setMsg({ ok: "Verification email sent. Check your inbox and spam folder." })).catch((error) => setMsg({ err: errorMessage(error) }))}>Send verification email</button></div>}
-      <div className="grid gap-6 xl:grid-cols-2">
-        <form onSubmit={submit} className="card space-y-4 p-6" noValidate>
+      <InlineError message={msg.err} />
+      <InlineSuccess message={msg.ok} />
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <form onSubmit={submit} className="card min-w-0 space-y-5 p-5" noValidate>
+          <div className="-mx-5 border-b border-ink/10 px-5 pb-4"><h2 className="text-base font-semibold">Personal information</h2><p className="mt-1 text-xs text-ink/60">Manage your contact details and shipping address.</p></div>
           <div className="flex items-center gap-4">
             <div className="relative">
               {form.profile_picture_url ? <img src={form.profile_picture_url} alt="Profile" className="h-16 w-16 rounded-full object-cover" /> : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-xl font-bold text-white">{initials(user?.name || "?")}</span>}
@@ -118,24 +124,25 @@ export default function BuyerProfile() {
               <p className="text-sm text-ink/60">@{user?.username}</p>
             </div>
           </div>
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           <Input label="Full name" value={form.name} onChange={set("name")} error={errors.name} />
           <Input label="Email address" type="email" value={form.email} onChange={set("email")} error={errors.email} />
           <Input label="Username" value={user?.username ?? ""} disabled hint="Your username is your sign-in name and can't be changed here." readOnly />
-          <Input label="Shipping address" value={form.shipping_address} onChange={set("shipping_address")} error={errors.shipping_address} />
           <Input label="Phone number" type="tel" value={form.phone_number} onChange={set("phone_number")} />
-          <InlineError message={msg.err} />
-          <InlineSuccess message={msg.ok} />
+          </div>
+          <Input label="Shipping address" value={form.shipping_address} onChange={set("shipping_address")} error={errors.shipping_address} />
           <Button type="submit" loading={busy}>Save changes</Button>
         </form>
-        <div className="space-y-6">
-          <div className="card space-y-4 p-6">
-            <div><h2 className="font-bold">AI provider key</h2><p className="mt-1 text-sm text-ink/60">Use your own Groq API key for AI chats. It is encrypted before storage and never shown again.</p></div>
+        <div className="min-w-0 space-y-4">
+          <div className="card space-y-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">AI & developer keys</h2><span className={`rounded-full px-2 py-1 text-[10px] font-medium ${keyConfigured ? "bg-emerald-500/10 text-emerald-600" : "bg-ink/5 text-ink/60"}`}>{keyConfigured ? "Active · Encrypted" : "Not configured"}</span></div>
+            <p className="text-xs leading-relaxed text-ink/60">Use your own Groq API key for AI chats. It is encrypted before storage and never shown again.</p>
             <Input label="Groq API key" type="password" value={groqKey} onChange={(e) => setGroqKey(e.target.value)} placeholder={keyConfigured ? "Key saved — enter a new key to replace it" : "gsk_..."} />
             <div className="flex gap-3"><Button type="button" loading={busy} onClick={saveGroqKey}>Save key</Button>{keyConfigured && <Button type="button" variant="outline" loading={busy} onClick={removeGroqKey}>Remove key</Button>}</div>
           </div>
-          <ChangePasswordCard />
+          <ChangePasswordCard title="Security & password" />
         </div>
       </div>
-    </>
+    </div>
   );
 }

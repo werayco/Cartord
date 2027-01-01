@@ -1,3 +1,4 @@
+import { useOnboarding } from "../../context/OnboardingContext";
 import { Link } from "react-router-dom";
 import { inventoryApi } from "../../api/inventory";
 import { paymentsApi } from "../../api/payments";
@@ -7,13 +8,15 @@ import { DashboardOverview, OverviewMetric, overviewPanel } from "../../componen
 import { LinkButton } from "../../components/ui/Button";
 import { ErrorState, Skeleton } from "../../components/ui/feedback";
 import { StockBadge } from "../../components/ProductCard";
-import { money } from "../../lib/format";
+import { useCurrency } from "../../context/CurrencyContext";
 
 const number = new Intl.NumberFormat();
 
 
 export default function SellerOverview() {
   const { user } = useAuth();
+  const { profile } = useOnboarding();
+  const money = useCurrency();
   const products = useAsync((signal) => inventoryApi.list(signal), []);
   const wallet = useAsync(() => paymentsApi.wallet("seller"), []);
   const list = products.data ?? [];
@@ -31,15 +34,15 @@ export default function SellerOverview() {
   const topStock = [...list].sort((a, b) => b.available_quantity - a.available_quantity).slice(0, 5);
   const maxStock = Math.max(1, topStock[0]?.available_quantity ?? 0);
   const metrics = [
+    { label: "Wallet balance", value: money(wallet.data?.balance), note: "Seller wallet", isWallet: true },
     { label: "Total products", value: number.format(list.length), note: "In your catalog" },
     { label: "Available units", value: number.format(available), note: "Ready to sell" },
     { label: "Reserved units", value: number.format(reserved), note: "Held for orders" },
     { label: "Low or out of stock", value: number.format(low + out), note: "Products to review" },
-    { label: "Wallet balance", value: money(wallet.data?.balance), note: "Seller wallet", isWallet: true },
   ];
 
   return (
-    <DashboardOverview title={`Welcome back, ${user?.name || user?.username || "there"}`} action={<LinkButton to="/seller/products/new" size="sm">Add product</LinkButton>}>
+    <DashboardOverview title={`Welcome back, ${profile?.preferred_name || user?.name || user?.username || "there"}`} action={<LinkButton to="/seller/products/new" size="sm">Add product</LinkButton>}>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {metrics.map(({ label, value, note, isWallet }) => {

@@ -6,6 +6,7 @@ import { DashboardLayout, type NavItem } from "./components/layout/DashboardLayo
 import { PublicLayout } from "./components/layout/PublicLayout";
 import { useAuth } from "./context/AuthContext";
 import { OnboardingProvider } from "./context/OnboardingContext";
+import SellerOnboarding from "./pages/seller/Onboarding";
 import Onboarding from "./pages/buyer/Onboarding";
 import { RequireAuth } from "./routes/RequireAuth";
 import { homeFor } from "./lib/routes";
@@ -50,9 +51,7 @@ const buyerNav: NavItem[] = [
 const sellerNav: NavItem[] = [
   { to: "/seller", label: "Overview", icon: "layout", end: true },
   { to: "/seller/products", label: "Products", icon: "package" },
-  { to: "/seller/inventory", label: "Inventory", icon: "store" },
-  { to: "/seller/wallet", label: "Wallet", icon: "wallet" },
-  { to: "/seller/profile", label: "Store & profile", icon: "user" },
+  { to: "/seller/profile", label: "Profile", icon: "user" },
 ];
 
 const adminNav: NavItem[] = [
@@ -156,6 +155,7 @@ export default function App() {
       </Route>
 
       <Route element={<RequireAuth roles={["seller"]} />}>
+        <Route path="seller/onboarding" element={<SellerOnboarding />} />
         <Route path="seller" element={<DashboardLayout variant="seller" nav={sellerNav} />}>
           <Route index element={<SellerOverview />} />
           <Route path="products" element={<SellerProducts />} />

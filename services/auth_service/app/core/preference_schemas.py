@@ -11,6 +11,10 @@ Recommendation = Literal["interests", "budget", "trending", "highly_rated", "new
 
 
 class Preferences(BaseModel):
+    city: ShortText = ""
+    email_updates: bool = False
+    newsletter: bool = False
+
     model_config = ConfigDict(extra="forbid")
     categories: list[Category] = Field(default_factory=list, max_length=10)
     frequent_products: list[ShortText] = Field(default_factory=list, max_length=20)

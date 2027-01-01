@@ -16,7 +16,7 @@ async def request_verification(user, role: str, db) -> None:
     redis_client.setex(
         f"email-verification:{token}",
         TOKEN_TTL_SECONDS,
-        f"{role}:{user.id}",
+        f"{role}:{user.id}:{user.email}",
     )
     verification_url = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/verify-email?token={token}"
     db.add(
@@ -36,10 +36,10 @@ async def request_verification(user, role: str, db) -> None:
 
 async def verify_email(token: str, models: dict, db):
     value = redis_client.get(f"email-verification:{token}")
-    if not value or ":" not in value:
+    if not value or value.count(":") < 2:
         raise HTTPException(status_code=400, detail="This verification link is invalid or expired.")
 
-    role, user_id = value.split(":", 1)
+    role, user_id, email = value.split(":", 2)
     model = models.get(role)
     if model is None:
         raise HTTPException(status_code=400, detail="Invalid verification link.")
@@ -51,6 +51,9 @@ async def verify_email(token: str, models: dict, db):
     user = result.scalar_one_or_none()
     if user is None:
         raise HTTPException(status_code=404, detail="Account not found.")
+
+    if user.email != email:
+        raise HTTPException(status_code=400, detail="Your email has changed. Request a new verification link.")
 
     user.is_verified = True
     await db.commit()

@@ -20,7 +20,7 @@ export function StatCard({
       <div className="flex items-center justify-between text-sm text-ink/60">
         <span>{label}</span>
         {icon && (
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-ink">
             <Icon name={icon} size={16} />
           </span>
         )}

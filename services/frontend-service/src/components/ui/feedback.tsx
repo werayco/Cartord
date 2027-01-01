@@ -49,7 +49,7 @@ export function EmptyState({
 }) {
   return (
     <div className="motion-enter card flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-ink">
         <Icon name={icon} size={22} />
       </span>
       <h3 className="text-base font-bold">{title}</h3>

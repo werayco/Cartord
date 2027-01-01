@@ -99,3 +99,6 @@ app.include_router(internal_router)
 app.include_router(password_reset_router)
 
 app.include_router(google_oauth_router)
+
+from app.routers.seller_preferences import router as seller_preferences_router
+app.include_router(seller_preferences_router)

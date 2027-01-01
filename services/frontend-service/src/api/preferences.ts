@@ -1,6 +1,9 @@
 import { request } from "./http";
 
 export interface ShoppingPreferences {
+  city?: string;
+  email_updates?: boolean;
+  newsletter?: boolean;
   categories: string[];
   frequent_products: string[];
   favorite_brands: string[];
@@ -30,4 +33,9 @@ const path = "/api/v1/auth/buyer/preferences";
 export const preferencesApi = {
   get: (signal?: AbortSignal) => request<PreferenceProfile>("auth", path, { signal }),
   save: (body: PreferenceInput) => request<PreferenceProfile>("auth", path, { method: "PUT", body }),
+};
+
+export const sellerPreferencesApi = {
+  get: (signal?: AbortSignal) => request<PreferenceProfile>("auth", "/api/v1/auth/seller/preferences", { signal }),
+  save: (body: PreferenceInput) => request<PreferenceProfile>("auth", "/api/v1/auth/seller/preferences", { method: "PUT", body }),
 };

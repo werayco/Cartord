@@ -1,7 +1,7 @@
 from enum import Enum
 from uuid import UUID
 from decimal import Decimal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class RegisterRequest(BaseModel):
     email: str
@@ -133,6 +133,21 @@ class UpdateUser(BaseModel):
     phone_number: str | None = None
 
     profile_picture_url: str | None = None
+
+
+class SellerProfileUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    email: str | None = Field(default=None, max_length=254, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+    phone_number: str | None = Field(default=None, max_length=32)
+
+    @field_validator("name", "email")
+    @classmethod
+    def reject_null(cls, value):
+        if value is None:
+            raise ValueError("This field cannot be null")
+        return value
 
 
 class ProfilePictureUploadRequest(BaseModel):

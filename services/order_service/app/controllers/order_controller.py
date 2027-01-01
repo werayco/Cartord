@@ -149,7 +149,6 @@ class OrderController:
 
     @staticmethod
     async def get_summary(current_user, db):
-
         try:
             if not current_user or not current_user.get("id"):
                 return {

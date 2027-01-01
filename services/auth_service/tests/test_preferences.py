@@ -42,6 +42,12 @@ class PreferenceValidationTests(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("ONBOARDING_DB_TESTS"), "Enable isolated PostgreSQL tests explicitly")
 class PreferenceApiTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        cache = patch("app.controllers.preference_controller.invalidate_currency", new=AsyncMock())
+        cache.start()
+        self.addCleanup(cache.stop)
+        recipients = patch("app.controllers.buyer_controller.invalidate_recipient_cache", new=AsyncMock())
+        recipients.start()
+        self.addCleanup(recipients.stop)
         from app.core.config import settings
         from app.db.session import Base, get_db
         from app.models.buyer import Buyer

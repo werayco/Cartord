@@ -7,7 +7,7 @@ import { Input } from "../../components/ui/Input";
 import { InlineError, InlineSuccess } from "../../components/ui/feedback";
 import { hasErrors, minLength, required, type Errors } from "../../lib/validate";
 
-export function ChangePasswordCard() {
+export function ChangePasswordCard({ title = "Password" }: { title?: string }) {
   const { role } = useAuth();
   const [oldPw, setOld] = useState("");
   const [newPw, setNew] = useState("");
@@ -42,7 +42,7 @@ export function ChangePasswordCard() {
 
   return (
     <form onSubmit={submit} className="card space-y-4 p-6" noValidate>
-      <h2 className="text-lg font-bold">Password</h2>
+      <div><h2 className="text-base font-semibold">{title}</h2><p className="mt-1 text-xs text-ink/60">Keep your account secure with a strong password.</p></div>
       <Input label="Current password" type="password" autoComplete="current-password" value={oldPw} onChange={(e) => setOld(e.target.value)} error={errors.old} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Input label="New password" type="password" autoComplete="new-password" value={newPw} onChange={(e) => setNew(e.target.value)} error={errors.new} />

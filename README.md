@@ -118,11 +118,44 @@ flowchart LR
     class CDC1,CDC2 cdc;
 ```
 
-## Durable stock finalization after payment
+## Inventory release and stock finalization through the outbox
 
-Initial stock reservation remains an HTTP request. After payment, Order saves the payment outcome, a pending inventory operation, and an `inventory.finalization.requested` outbox event **in one database transaction**. Debezium publishes it to Kafka; Inventory atomically applies all cart lines once and saves a receipt plus a result outbox event. Order consumes the result to track inventory completion separately from payment status.
+Previously, Order saved its final status before calling Inventory over HTTP to finalize stock. If that call failed, the order could remain confirmed or cancelled while its reservation was still unfinished. Post-payment inventory release and stock commitment now use the transactional outbox, Debezium CDC, and Kafka, with a durable record of unfinished work.
 
-Unanswered operations are republished with backoff by a durable reconciler. Duplicate requests return the saved result without deducting stock twice. Inventory inconsistencies and historical orders without completion evidence are reported for review rather than blindly replayed. The order APIs expose `inventory_status`; fulfillment must wait for `completed`.
+### Payment outcome and inventory action
+
+| Payment event | Order status | Inventory action | Stock changes |
+| --- | --- | --- | --- |
+| `payment.succeeded` | `confirmed` | `commit` | Reduce both `reserved_quantity` and `available_quantity` by the ordered quantity. |
+| `payment.failed` | `cancelled` | `release` | Reduce `reserved_quantity`; leave `available_quantity` unchanged so the released units can be reserved again. |
+
+For example, when payment fails after reserving three units, the release operation removes those three units from the reservation count. It does not add three to `available_quantity`, because reservation did not subtract them from that field.
+
+### Release event flow
+
+1. Order consumes `payment.failed` from the `payment` topic and locks the pending order.
+2. **One Order database transaction** changes the order to `cancelled`, inserts a pending `order_inventory_operations` record, and writes an `inventory.finalization.requested` outbox event. The event contains `version`, `operation_id`, `order_id`, `action: "release"`, and the cart's SKU/quantity pairs. All three writes commit together or roll back together.
+3. Debezium publishes the request to the `order` topic. Inventory's finalization consumer receives it; Order does not make a post-payment HTTP release call.
+4. **One Inventory database transaction** locks the receipt and affected stock rows, validates every cart line, releases the reservations, records completion in `inventory_finalizations`, and writes `inventory.updated` events plus an `inventory.finalization.result` outbox event. A validation failure records `needs_review` without partially changing stock.
+5. Debezium publishes the result to the `inventory` topic. Order matches its operation ID, order ID, and action, then records `completed` or `needs_review` on the pending operation.
+
+Successful payments follow the same event flow with `action: "commit"`. These are separate local database transactions connected by events, not one transaction spanning both services. Consumers acknowledge handled messages only after processing succeeds.
+
+### Retries, duplicate protection, and reconciliation
+
+Order's background reconciler scans pending operations every 30 seconds, selecting up to 50 due operations per pass with `FOR UPDATE SKIP LOCKED`. It republishes requests with the **same operation ID**, updating the retry schedule in the same transaction. Retry delays increase up to five minutes, with no retry-count cutoff; pending work survives service restarts.
+
+Inventory's saved receipt prevents duplicate releases or stock deductions. If Inventory finished but Order never received the result, a repeated request republishes the saved result without changing stock again. Recovery depends on the outbox connectors and Kafka becoming available.
+
+The order detail and summary APIs expose `inventory_status` separately from the order's payment status. A `confirmed` order does not prove inventory processing has finished; fulfillment must wait for `inventory_status=completed`. Inconsistencies marked `needs_review`, and historical final orders without completion evidence (`unknown_legacy`), require investigation rather than automatic replay.
+
+Inspect unfinished operations with this read-only PowerShell command:
+
+```powershell
+docker exec order_service python -m app.jobs.reconcile_inventory
+```
+
+Initial stock reservation and cleanup when initial order placement fails still use HTTP. This implementation covers inventory finalization after payment; it does not remove every Order-to-Inventory HTTP call.
 
 See [inventory finalization, reconciliation, and rollout](shared/docs/inventory-finalization.md) for transaction boundaries, migrations, recovery commands, and remaining initial-reservation limitations.
 
@@ -131,11 +164,11 @@ flowchart LR
     Payment[Payment outcome] --> Order[Order transaction]
     Order --> Pending[(Order status + operation + outbox)]
     Pending --> CDC1[Debezium]
-    CDC1 --> Commands[order topic]
+    CDC1 --> Commands[order topic: inventory.finalization.requested]
     Commands --> Inventory[Inventory transaction]
     Inventory --> Receipt[(Stock + receipt + result outbox)]
     Receipt --> CDC2[Debezium]
-    CDC2 --> Results[inventory topic]
+    CDC2 --> Results[inventory topic: inventory.finalization.result]
     Results --> Ack[Order records inventory completion]
     Retry[Reconciler retries unanswered operations] --> Pending
 ```
