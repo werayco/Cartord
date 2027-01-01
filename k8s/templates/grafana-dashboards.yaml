@@ -1,0 +1,11 @@
+{{- if and .Values.grafana.enabled (eq (index (.Values.grafana.dashboardsConfigMaps | default dict) "cartord") "cartord-grafana-dashboards") }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cartord-grafana-dashboards
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+data:
+  cartord.json: |
+{{ .Files.Get "dashboards/cartord.json" | indent 4 }}
+{{- end }}

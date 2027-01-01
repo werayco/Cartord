@@ -215,8 +215,32 @@ grafana:
       - access: proxy
         isDefault: true
         name: Prometheus
+        uid: PBFA97CFB590B2093
         type: prometheus
         url: http://prometheus:80
+      - access: proxy
+        name: jaeger
+        uid: dg6i1dh33f6yoe
+        type: jaeger
+        url: http://jaeger-query:16686
+        jsonData:
+          nodeGraph:
+            enabled: true
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+      - name: cartord
+        orgId: 1
+        folder: ''
+        type: file
+        disableDeletion: true
+        allowUiUpdates: true
+        updateIntervalSeconds: 30
+        options:
+          path: /var/lib/grafana/dashboards/cartord
+  dashboardsConfigMaps:
+    cartord: cartord-grafana-dashboards
   deploymentStrategy:
     type: Recreate
   enabled: true
