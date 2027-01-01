@@ -804,6 +804,11 @@ html.route-leaving::after {
 .chat-sidebar-account span { font-size:16px; font-weight:500; }
 .chat-sidebar-rail { width:72px; background:#f0f4f3; }
 .dashboard-sidebar-panel { background:#f0f4f3; }
+.dashboard-ai-action { background:#ecfdf5; border-color:#a7f3d0; color:#065f46; }
+.dashboard-ai-action:hover { background:#d1fae5; border-color:#6ee7b7; }
+.dashboard-ai-action:focus-visible { outline:2px solid #059669; outline-offset:3px; }
+:root[data-theme="dark"] .dashboard-ai-action { background:#10b9811a; border-color:#10b98140; color:#6ee7b7; }
+:root[data-theme="dark"] .dashboard-ai-action:hover { background:#10b98133; border-color:#10b98180; }
 :root[data-theme="dark"] .dashboard-theme {
   --app-page: 24 24 24;
   --app-canvas: 24 24 24;
