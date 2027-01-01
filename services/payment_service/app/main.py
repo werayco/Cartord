@@ -75,6 +75,12 @@ app.include_router(payment_router)
 app.include_router(exchange_rate_router)
 
 
+@app.get("/api/v1/error-test")
+async def error_test_endpoint():
+    result = 1 / 0
+    return {"result": result}
+
+
 @app.get("/api/v1/health")
 async def root():
 
