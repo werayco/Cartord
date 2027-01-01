@@ -161,6 +161,8 @@ glitchtip:
     value: "false"
   - name: CSRF_TRUSTED_ORIGINS
     value: https://errors.devrayco.name.ng
+  - name: ALLOWED_HOSTS
+    value: errors.devrayco.name.ng,glitchtip-web,glitchtip-web.cartord.svc,glitchtip-web.cartord.svc.cluster.local,localhost,127.0.0.1,$(POD_IP)
   - name: EMAIL_BACKEND
     value: django.core.mail.backends.dummy.EmailBackend
   - name: GLITCHTIP_MAX_EVENT_LIFE_DAYS
