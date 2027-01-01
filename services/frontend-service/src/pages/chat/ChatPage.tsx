@@ -683,7 +683,7 @@ export default function ChatPage() {
               onKeyDown={onKey}
               rows={2}
               aria-label="Message"
-              placeholder={speech.listening ? "Listeningâ€¦" : "How can I help you?"}
+              placeholder={speech.listening ? "Listening" : "How can I help you?"}
               className="block w-full resize-y rounded-lg bg-transparent px-1.5 py-1 text-sm placeholder:text-ink/55"
               style={{ maxHeight: "8rem" }}
             />
@@ -698,7 +698,7 @@ export default function ChatPage() {
                 {speech.listening && (
                   <span className="ml-1 inline-flex items-center gap-1 text-red-500">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
-                    Listeningâ€¦
+                    Listening
                   </span>
                 )}
               </span>

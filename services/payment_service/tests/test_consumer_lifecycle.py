@@ -1,5 +1,7 @@
 import contextvars
+import json
 import unittest
+from uuid import uuid4
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.core.schemas import VerifyOTP
@@ -15,6 +17,66 @@ class ConsumerLifecycleTests(unittest.IsolatedAsyncioTestCase):
         worker.consumer = MagicMock()
         worker.dlq_producer = MagicMock()
         return module, worker
+
+    async def test_registration_commits_offset_only_after_wallet_is_saved(self):
+        for role in ("buyer", "seller"):
+            for id_field in ("customer_id", "user_id"):
+                with self.subTest(role=role, id_field=id_field):
+                    module, worker = self.worker()
+                    owner = uuid4()
+                    message = MagicMock()
+                    message.error.return_value = None
+                    message.topic.return_value = "auth"
+                    message.headers.return_value = [("eventType", (role + ".registered").encode())]
+                    message.value.return_value = json.dumps({id_field: str(owner)}).encode()
+
+                    def poll(timeout):
+                        worker.stop()
+                        return message
+
+                    worker.consumer.poll.side_effect = poll
+                    db = MagicMock()
+                    result = MagicMock()
+                    result.scalar_one_or_none.return_value = None
+                    db.execute = AsyncMock(return_value=result)
+                    db.commit = AsyncMock()
+                    db.rollback = AsyncMock()
+
+                    def acknowledge(msg):
+                        db.commit.assert_awaited_once()
+                        wallet = db.add.call_args.args[0]
+                        self.assertEqual(getattr(wallet, "customer_id" if role == "buyer" else "seller_id"), owner)
+
+                    worker.consumer.commit.side_effect = acknowledge
+                    with patch.object(module, "AsyncSessionLocal") as sessions:
+                        sessions.return_value.__aenter__ = AsyncMock(return_value=db)
+                        sessions.return_value.__aexit__ = AsyncMock(return_value=False)
+                        await worker.consume()
+                    worker.consumer.commit.assert_called_once_with(message)
+                    worker.dlq_producer.produce.assert_not_called()
+
+    async def test_missing_registration_id_is_dead_lettered_before_acknowledgement(self):
+        module, worker = self.worker()
+        message = MagicMock()
+        message.error.return_value = None
+        message.topic.return_value = "auth"
+        message.headers.return_value = [("eventType", b"seller.registered")]
+        message.value.return_value = b'{}'
+
+        def poll(timeout):
+            worker.stop()
+            return message
+
+        sequence = []
+        worker.consumer.poll.side_effect = poll
+        worker.consumer.commit.side_effect = lambda msg: sequence.append("acknowledged")
+        with patch.object(module, "AsyncSessionLocal") as sessions, patch.object(
+            worker, "_send_to_dlq", side_effect=lambda *args: sequence.append("dead-lettered")
+        ), self.assertLogs(module.logger):
+            sessions.return_value.__aenter__ = AsyncMock()
+            sessions.return_value.__aexit__ = AsyncMock(return_value=False)
+            await worker.consume()
+        self.assertEqual(sequence, ["dead-lettered", "acknowledged"])
 
     async def test_poll_and_close_share_context(self):
         _, worker = self.worker()

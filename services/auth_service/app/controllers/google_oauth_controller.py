@@ -126,6 +126,7 @@ async def login_or_create(
                 event_type=f"{role}.registered",
                 aggregate_id=str(user.id),
                 payload={
+                    "customer_id": str(user.id),
                     "user_id": str(user.id),
                     "email": email,
                     "name": user.name,

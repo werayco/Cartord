@@ -21,6 +21,21 @@ from app.models import (
 from app.controllers.transfer_controller import TransferController
 
 
+def registration_wallet_owner(event: dict) -> UUID:
+    if not isinstance(event, dict):
+        raise ValueError("Registration event must be an object")
+    identifiers = [event[key] for key in ("customer_id", "user_id") if event.get(key)]
+    if not identifiers:
+        raise ValueError("Registration event is missing its account ID")
+    try:
+        owners = {UUID(str(value)) for value in identifiers}
+    except (ValueError, TypeError, AttributeError) as error:
+        raise ValueError("Registration event has an invalid account ID") from error
+    if len(owners) != 1:
+        raise ValueError("Registration event has conflicting account IDs")
+    return owners.pop()
+
+
 def transfer_details(transfers):
     return [{
         "id": str(transfer.id),
@@ -77,14 +92,7 @@ class PaymentProcessorController(TransferController):
     @staticmethod
     async def create_buyer_wallet_from_event(event: dict, db: AsyncSession):
 
-        customer_id = event.get("customer_id")
-
-        if not customer_id:
-            logger.error(
-                f"Malformed buyer.registered event, missing customer_id: {event}"
-            )
-
-            return
+        customer_id = registration_wallet_owner(event)
 
         existing = (
             await db.execute(
@@ -110,14 +118,7 @@ class PaymentProcessorController(TransferController):
     @staticmethod
     async def create_seller_wallet_from_event(event: dict, db: AsyncSession):
 
-        seller_id = event.get("customer_id")
-
-        if not seller_id:
-            logger.error(
-                f"Malformed seller.registered event, missing customer_id: {event}"
-            )
-
-            return
+        seller_id = registration_wallet_owner(event)
 
         existing = (
             await db.execute(
@@ -306,6 +307,24 @@ class PaymentProcessorController(TransferController):
             )
 
             wallets = result.scalar_one_or_none()
+
+            if wallets is None:
+                wallets = SellerWallet(seller_id=current_user["id"])
+                db.add(wallets)
+                try:
+                    await db.commit()
+                    await db.refresh(wallets)
+                except IntegrityError:
+                    await db.rollback()
+                    wallets = (
+                        await db.execute(
+                            select(SellerWallet).where(
+                                SellerWallet.seller_id == current_user["id"]
+                            )
+                        )
+                    ).scalar_one_or_none()
+                    if wallets is None:
+                        raise
 
             return wallets
 

@@ -38,7 +38,7 @@ export default function BuyerOverview() {
   return (
     <DashboardOverview title={`Welcome back, ${displayName}`} action={
       <div className="flex flex-wrap gap-2">
-        <Link to="/chat" className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"><Icon name="chat" size={15} />Ask the AI assistant</Link>
+        <Link to="/chat" className="dashboard-ai-action inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition-colors"><Icon name="chat" size={15} />Ask the AI assistant</Link>
           <button type="button" onClick={() => setTransferOpen(true)} className="inline-flex items-center justify-center gap-2 rounded-full border border-ink/20 bg-transparent px-3 py-2 text-xs font-semibold text-ink transition-colors hover:bg-ink/5">
           <Icon name="send" size={15} /> Transfer money
         </button>
