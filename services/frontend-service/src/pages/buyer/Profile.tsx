@@ -109,7 +109,7 @@ export default function BuyerProfile() {
       <InlineError message={msg.err} />
       <InlineSuccess message={msg.ok} />
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <form onSubmit={submit} className="card min-w-0 space-y-5 p-5" noValidate>
+        <form name="buyer-profile" autoComplete="off" onSubmit={submit} className="card min-w-0 space-y-5 p-5" noValidate>
           <div className="-mx-5 border-b border-ink/10 px-5 pb-4"><h2 className="text-base font-semibold">Personal information</h2><p className="mt-1 text-xs text-ink/60">Manage your contact details and shipping address.</p></div>
           <div className="flex items-center gap-4">
             <div className="relative">
@@ -125,21 +125,21 @@ export default function BuyerProfile() {
             </div>
           </div>
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-          <Input label="Full name" value={form.name} onChange={set("name")} error={errors.name} />
-          <Input label="Email address" type="email" value={form.email} onChange={set("email")} error={errors.email} />
-          <Input label="Username" value={user?.username ?? ""} disabled hint="Your username is your sign-in name and can't be changed here." readOnly />
-          <Input label="Phone number" type="tel" value={form.phone_number} onChange={set("phone_number")} />
+          <Input label="Full name" name="name" autoComplete="section-profile name" value={form.name} onChange={set("name")} error={errors.name} />
+          <Input label="Email address" name="email" autoComplete="section-profile email" type="email" value={form.email} onChange={set("email")} error={errors.email} />
+          <Input label="Username" name="profile-username" autoComplete="off" value={user?.username ?? ""} disabled hint="Your username is your sign-in name and can't be changed here." readOnly />
+          <Input label="Phone number" name="phone" autoComplete="section-profile tel" type="tel" value={form.phone_number} onChange={set("phone_number")} />
           </div>
-          <Input label="Shipping address" value={form.shipping_address} onChange={set("shipping_address")} error={errors.shipping_address} />
+          <Input label="Shipping address" name="shipping_address" autoComplete="section-profile shipping street-address" value={form.shipping_address} onChange={set("shipping_address")} error={errors.shipping_address} />
           <Button type="submit" loading={busy}>Save changes</Button>
         </form>
         <div className="min-w-0 space-y-4">
-          <div className="card space-y-4 p-5">
+          <form name="groq-api-key" autoComplete="off" onSubmit={(event) => { event.preventDefault(); void saveGroqKey(); }} className="card space-y-4 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">AI & developer keys</h2><span className={`rounded-full px-2 py-1 text-[10px] font-medium ${keyConfigured ? "bg-emerald-500/10 text-emerald-600" : "bg-ink/5 text-ink/60"}`}>{keyConfigured ? "Active · Encrypted" : "Not configured"}</span></div>
             <p className="text-xs leading-relaxed text-ink/60">Use your own Groq API key for AI chats. It is encrypted before storage and never shown again.</p>
-            <Input label="Groq API key" type="password" value={groqKey} onChange={(e) => setGroqKey(e.target.value)} placeholder={keyConfigured ? "Key saved — enter a new key to replace it" : "gsk_..."} />
-            <div className="flex gap-3"><Button type="button" loading={busy} onClick={saveGroqKey}>Save key</Button>{keyConfigured && <Button type="button" variant="outline" loading={busy} onClick={removeGroqKey}>Remove key</Button>}</div>
-          </div>
+            <Input label="Groq API key" name="groq-api-key" autoComplete="new-password" spellCheck={false} data-lpignore="true" data-1p-ignore="true" type="password" value={groqKey} onChange={(e) => setGroqKey(e.target.value)} placeholder={keyConfigured ? "Key saved — enter a new key to replace it" : "gsk_..."} />
+            <div className="flex gap-3"><Button type="submit" loading={busy}>Save key</Button>{keyConfigured && <Button type="button" variant="outline" loading={busy} onClick={removeGroqKey}>Remove key</Button>}</div>
+          </form>
           <ChangePasswordCard title="Security & password" />
         </div>
       </div>

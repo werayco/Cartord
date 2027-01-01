@@ -15,6 +15,7 @@ import { Logo } from "../../components/Logo";
 import { Icon } from "../../components/ui/Icon";
 import { AssistantCards, AssistantMarkdown } from "../../components/chat/AssistantContent";
 import { ThoughtTicker } from "../../components/chat/ThoughtTicker";
+import { GroqKeyPrompt } from "../../components/chat/GroqKeyPrompt";
 import { homeFor } from "../../lib/routes";
 import { uid } from "../../lib/uid";
 
@@ -565,6 +566,7 @@ export default function ChatPage() {
 
   return (
     <RouteContent className="chat-reference fluid-backdrop flex h-dvh w-full overflow-hidden bg-canvas">
+      {authStatus === "authed" && role === "buyer" && user && <GroqKeyPrompt key={user.username} />}
       <aside id="chat-sidebar" aria-label="Chat sidebar" data-collapsed={collapsed} className="chat-sidebar sidebar-clip hidden shrink-0 lg:block">
         {collapsed ? (
           <div className="chat-sidebar-rail flex h-full flex-col items-center gap-3 py-4">
