@@ -309,6 +309,8 @@ jaeger:
   agent:
     enabled: false
   allInOne:
+    args:
+    - --memory.max-traces=2000
     enabled: true
     nodeSelector:
       workload: monitoring

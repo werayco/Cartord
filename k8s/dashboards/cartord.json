@@ -597,7 +597,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "[Open Jaeger traces in Grafana Explore](/explore?schemaVersion=1&panes=%7B%22traces%22%3A%7B%22datasource%22%3A%22dg6i1dh33f6yoe%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22queryType%22%3A%22search%22%2C%22limit%22%3A20%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-1h%22%2C%22to%22%3A%22now%22%7D%7D%7D&orgId=1)\n\nChoose a service, then run a trace search to inspect request spans and timings. Jaeger retains traces in memory; they are lost when it restarts. WebSocket chat messages and Kafka workflows are not represented by HTTP request panels."
+        "content": "[Open Jaeger traces in Grafana Explore](/explore?schemaVersion=1&panes=%7B%22traces%22%3A%7B%22datasource%22%3A%22dg6i1dh33f6yoe%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22queryType%22%3A%22search%22%2C%22limit%22%3A20%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-1h%22%2C%22to%22%3A%22now%22%7D%7D%7D&orgId=1)\n\nChoose a service, then run a trace search to inspect request spans and timings. Jaeger keeps up to 2,000 traces in memory; older traces are evicted and all traces are lost when it restarts. WebSocket chat messages and Kafka workflows are not represented by HTTP request panels."
       }
     }
   ],
