@@ -1,3 +1,4 @@
+from decimal import Decimal
 from datetime import datetime
 
 from uuid import UUID
@@ -28,7 +29,7 @@ class Payment(Base):
 
     sku: Mapped[str | None] = mapped_column(String(50), nullable=True)
 
-    subtotal: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
+    subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
 
     status: Mapped[PaymentStatus] = mapped_column(
         Enum(

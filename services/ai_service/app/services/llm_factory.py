@@ -34,7 +34,6 @@ def get_chat_model(
     provider, model = get_model_name(role)
     if provider == "gemini":
         from langchain_google_genai import ChatGoogleGenerativeAI
-
         kwargs = {
             "model": model,
             "api_key": settings.GEMINI_API_KEY,

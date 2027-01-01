@@ -1,4 +1,6 @@
 import { paymentsApi } from "../../api/payments";
+import { WalletBalance } from "../../components/WalletBalance";
+import { useOnboarding } from "../../context/OnboardingContext";
 import { useAuth } from "../../context/AuthContext";
 import { useAsync } from "../../hooks/useAsync";
 import { PageHeader, StatCard } from "../../components/ui/StatCard";
@@ -7,7 +9,9 @@ import { humanize, money } from "../../lib/format";
 
 export default function WalletPage() {
   const { role } = useAuth();
-  const { data, loading, error, reload } = useAsync(() => paymentsApi.wallet(role ?? "buyer"), [role]);
+  const { profile } = useOnboarding();
+  const currency = profile?.currency === "USD" ? "USD" : "NGN";
+  const { data, loading, error, reload } = useAsync(() => paymentsApi.wallet(role ?? "buyer", currency), [role, currency]);
 
   return (
     <>
@@ -16,7 +20,7 @@ export default function WalletPage() {
         <ErrorState message={error} onRetry={reload} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard label="Balance" icon="wallet" loading={loading} value={money(data?.balance)} />
+          <StatCard label="Balance" icon="wallet" loading={loading} value={role === "seller" ? money(data?.balance) : <WalletBalance wallet={data} currency={currency} />} />
           {data &&
             Object.entries(data.raw)
               .filter(([k, v]) => typeof v === "number" && !/^(balance|available_balance|amount)$/.test(k) && !/id$/i.test(k))

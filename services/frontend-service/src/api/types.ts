@@ -1,3 +1,4 @@
+import { amount } from "../lib/money";
 export type Role = "buyer" | "seller" | "admin";
 
 export interface ProductImage {
@@ -12,7 +13,7 @@ export interface Product {
   sku: string;
   name: string;
   description: string;
-  unit_price: number;
+  unit_price: string;
   available_quantity: number;
   reserved_quantity: number;
   images: ProductImage[];
@@ -31,7 +32,7 @@ export function normalizeProduct(raw: unknown): Product {
     sku: String(s.sku ?? ""),
     name: String(s.name ?? s.title ?? "Untitled product"),
     description: String(s.description ?? ""),
-    unit_price: num(s.unit_price ?? s.price),
+    unit_price: amount(s.unit_price as string ?? s.price as string),
     available_quantity: num(s.available_quantity ?? s.quantity ?? s.stock),
     reserved_quantity: num(s.reserved_quantity),
     images: Array.isArray(s.images)
@@ -68,13 +69,14 @@ export function unwrapList(raw: unknown): unknown[] {
 export const toProducts = (raw: unknown): Product[] => unwrapList(raw).map(normalizeProduct);
 
 export interface Wallet {
-  balance: number;
+  balance: string;
+  display?: { amount: string; currency: string; approximate: boolean; expires_at: string | null };
   raw: Record<string, unknown>;
 }
 
 export function normalizeWallet(raw: unknown): Wallet {
   const r = (raw ?? {}) as Record<string, unknown>;
-  return { balance: num(r.balance ?? r.current_balance ?? r.available_balance ?? r.amount), raw: r };
+  return { balance: amount((r.balance ?? r.current_balance ?? r.available_balance ?? r.amount) as string), display: r.display as Wallet["display"], raw: r };
 }
 
 export interface SessionUser {

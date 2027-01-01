@@ -9,7 +9,8 @@ Recipient lookup goes to Auth Service:
 
 The transfer dialog and chat use Payment Service for all transfer operations:
 
-- `POST /api/v1/wallets/transfers` with `recipient_id`, `amount`, `idempotency_key`, and optional `conversation_id`
+- `POST /api/v1/wallets/transfers` with `recipient_id`, `amount`, `currency` (NGN/USD, default NGN), `idempotency_key`, and optional `conversation_id`; atomically creates the transfer and quote for review
+- `POST /api/v1/wallets/transfers/{id}/confirm` accepts the reviewed existing transfer and requests OTP
 - `POST /api/v1/wallets/transfers/{id}/verify-otp` with `otp`
 - `POST /api/v1/wallets/transfers/{id}/resend-otp`
 - `POST /api/v1/wallets/transfers/{id}/cancel`
@@ -23,8 +24,10 @@ The limit defaults to 20 and is capped at 100; offset defaults to zero.
 Increase offset by limit to fetch the next page. An empty history returns an
 empty list. OTP data is never included.
 
-Payment stores the transfer as `awaiting_otp` and writes `transfer.otp.requested`
-to its own outbox in the same transaction. Notification sends the email.
+Payment initially stores the transfer as `awaiting_confirmation` together with
+its quote in one transaction. Confirmation changes it to `awaiting_otp` and
+writes `transfer.otp.requested` to its own outbox in another transaction.
+Notification sends the email. See [transfer quote details](../transfer-quotes.md).
 Valid OTP verification changes the status to `processing` and writes
 `transfer.execute.requested`. The payment consumer processes that event,
 locks the wallets in a consistent order, and commits the debit, credit,

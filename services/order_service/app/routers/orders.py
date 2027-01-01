@@ -5,6 +5,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from app.models.inventory_operation import InventoryOperation
 
 
 from app.controllers.order_controller import OrderController
@@ -48,4 +50,6 @@ async def get_order(
     order = await db.get(Order, order_id)
     if not order or str(order.customer_id) != str(current_user.get("id")):
         raise HTTPException(status_code=404, detail="Order not found")
-    return OrderController._order_record(order)
+    operation = (await db.execute(select(InventoryOperation).where(
+        InventoryOperation.order_id == order.id))).scalar_one_or_none()
+    return OrderController._order_record(order, operation.status if operation else None)

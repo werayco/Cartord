@@ -1,3 +1,4 @@
+import { decimal } from "../../lib/money";
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { searchApi } from "../../api/search";
@@ -50,8 +51,8 @@ export default function Shop() {
 
   let items = data ?? [];
   if (inStockOnly) items = items.filter((p) => p.available_quantity > 0);
-  if (sort === "price-asc") items = [...items].sort((a, b) => a.unit_price - b.unit_price);
-  if (sort === "price-desc") items = [...items].sort((a, b) => b.unit_price - a.unit_price);
+  if (sort === "price-asc") items = [...items].sort((a, b) => decimal(a.unit_price).cmp(b.unit_price));
+  if (sort === "price-desc") items = [...items].sort((a, b) => decimal(b.unit_price).cmp(a.unit_price));
 
   const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);

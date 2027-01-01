@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { preferencesApi, type PreferenceProfile, type ShoppingPreferences } from "../../api/preferences";
+import { authApi } from "../../api/auth";
 import { errorMessage } from "../../api/http";
 import { useOnboarding } from "../../context/OnboardingContext";
 import { useAuth } from "../../context/AuthContext";
@@ -35,12 +36,21 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [products, setProducts] = useState("");
   const [brands, setBrands] = useState("");
+  const [groqKey, setGroqKey] = useState("");
+  const [keyConfigured, setKeyConfigured] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const lock = useRef(false);
   const stage = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
+  useEffect(() => {
+    let active = true;
+    authApi.groqApiKeyStatus().then(status => {
+      if (active) setKeyConfigured(status.configured);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     if (profile && !initialized.current) {
       initialized.current = true;
@@ -62,6 +72,16 @@ export default function Onboarding() {
     lock.current = true;
     setBusy(true); setError(null);
     try {
+      if (groqKey.trim()) {
+        try {
+          await authApi.saveGroqApiKey(groqKey.trim());
+          setGroqKey("");
+          setKeyConfigured(true);
+        } catch {
+          setError("Couldn't save your Groq API key. Please try again, or clear the field to continue without it.");
+          return;
+        }
+      }
       const saved = await preferencesApi.save({
         preferred_name: draft.preferred_name.trim(), country: draft.country.trim(), currency: draft.currency.trim().toUpperCase(),
         preferences: { ...draft.preferences, frequent_products: split(products), favorite_brands: split(brands) },
@@ -94,9 +114,14 @@ export default function Onboarding() {
           <fieldset disabled={busy} className="min-w-0 disabled:opacity-70">
           <div key={step} className="onboarding-step">
             {step === 0 && <><StepTitle title={`Welcome${user?.name ? `, ${user.name.split(" ")[0]}` : ""}!`}>Let's make Cartord feel a little more personal. Tell us what you enjoy, and help shape the recommendations you'll see in the future.</StepTitle><div className="mb-7 rounded-2xl bg-brand-50 p-5 text-sm leading-relaxed text-ink/75">About two minutes. No wrong answers.<br />Every question is optional.</div><Input label="What should we call you?" autoComplete="given-name" maxLength={80} placeholder="Your preferred name" value={draft.preferred_name} onChange={e => field("preferred_name", e.target.value)} /></>}
-            {step === 1 && <><StepTitle title="A little about you">Help us put your shopping in context. These preferences won't change your delivery address or checkout currency.</StepTitle><div className="space-y-5"><Input label="Preferred name" maxLength={80} autoComplete="given-name" value={draft.preferred_name} onChange={e => field("preferred_name", e.target.value)} /><Input label="Country or region you shop from" maxLength={80} autoComplete="country-name" placeholder="e.g. Nigeria" value={draft.country} onChange={e => field("country", e.target.value)} /><Input label="Preferred currency" maxLength={3} list="onboarding-currencies" placeholder="e.g. NGN" hint="Three-letter currency code. Leave blank if you have no preference." value={draft.currency} onChange={e => field("currency", e.target.value.toUpperCase())} /><datalist id="onboarding-currencies">{["NGN", "USD", "GBP", "EUR", "GHS", "KES", "ZAR", "CAD", "AUD", "INR"].map(c => <option key={c} value={c} />)}</datalist></div></>}
+            {step === 1 && <><StepTitle title="A little about you">Help us put your shopping in context. These preferences won't change your delivery address or checkout currency.</StepTitle><div className="space-y-5"><Input label="Preferred name" maxLength={80} autoComplete="given-name" value={draft.preferred_name} onChange={e => field("preferred_name", e.target.value)} /><Input label="Country or region you shop from" maxLength={80} autoComplete="country-name" placeholder="e.g. Nigeria" value={draft.country} onChange={e => field("country", e.target.value)} /><div><label className="block text-sm font-semibold">Preferred currency<select className="field mt-2" aria-describedby="currency-hint" value={draft.currency === "USD" ? "USD" : "NGN"} onChange={e => field("currency", e.target.value)}><option value="NGN">NGN (Nigerian naira)</option><option value="USD">USD (US dollar)</option></select></label><p id="currency-hint" className="mt-2 text-xs text-ink/55">USD is for display only. Payments are charged in NGN. More currencies will be added later.</p></div></div></>}
+            {step === 1 && <div className="mt-6 space-y-3 border-t border-ink/10 pt-6">
+              <Input label="Groq API key" type="password" autoComplete="new-password" spellCheck={false} value={groqKey} onChange={e => setGroqKey(e.target.value)} aria-describedby="groq-key-description" placeholder={keyConfigured ? "Key saved - enter a new key to replace it" : "Enter your Groq API key (optional)"} />
+              <p id="groq-key-description" className="text-sm leading-relaxed text-ink/60">Your API key will be used for chatbot inference to generate AI responses. It is encrypted before storage and never shown again. Get your key from <a className="font-semibold text-accent underline underline-offset-4" href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Groq Console</a>. You can add or replace it later in Settings.</p>
+              {keyConfigured && <p role="status" className="text-sm text-ink/60">A Groq API key is saved securely.</p>}
+            </div>}
             {step === 2 && <><StepTitle title="What catches your eye?">Pick your favorite categories, or leave room for a little of everything.</StepTitle><Choices label="I'm interested in" options={categories} selected={p.categories} onChange={v => preference("categories", v)} /><div className="mt-6 space-y-5"><Input label="Products you often shop for" maxLength={1000} placeholder="Headphones, trainers, coffee…" hint="Separate items with commas (up to 20)." value={products} onChange={e => setProducts(e.target.value)} /><Input label="Brands you love" maxLength={1000} placeholder="Add any favorites" hint="Separate brands with commas (up to 20)." value={brands} onChange={e => setBrands(e.target.value)} /></div></>}
-            {step === 3 && <><StepTitle title="What makes it worth it?">Everyone shops differently. Tell us what matters to you.</StepTitle><Choices label="My priorities" options={priorities} selected={p.priorities} onChange={v => preference("priorities", v)} /><fieldset className="mt-6"><legend className="mb-3 font-semibold">My shopping style</legend><div className="grid gap-2 sm:grid-cols-2">{styles.map(([id, title, note]) => <label key={id} className={`cursor-pointer rounded-2xl border p-4 ${p.shopping_style === id ? "border-accent bg-brand-50" : "border-ink/10"}`}><input className="mr-2 accent-blue-600" type="radio" name="shopping-style" value={id} checked={p.shopping_style === id} onChange={() => preference("shopping_style", id)} /><span className="text-sm font-semibold">{title}</span><span className="mt-2 block text-xs text-ink/60">{note}</span></label>)}</div></fieldset><div className="mt-6"><p className="mb-3 text-sm font-semibold">Typical budget per product {draft.currency && `(${draft.currency})`} · Optional</p><div className="grid grid-cols-2 gap-3"><Input label="Minimum" type="number" min={0} max={1e12} step="any" value={p.budget_min ?? ""} onChange={e => preference("budget_min", e.target.value === "" ? null : Number(e.target.value))} /><Input label="Maximum" type="number" min={0} max={1e12} step="any" value={p.budget_max ?? ""} onChange={e => preference("budget_max", e.target.value === "" ? null : Number(e.target.value))} /></div><p className="mt-2 text-xs text-ink/55">Choose your currency in About you before adding a budget.</p></div><label className="mt-6 block text-sm font-semibold">Open to new and trending products?<select className="field mt-2" value={p.discover_trending === null ? "" : String(p.discover_trending)} onChange={e => preference("discover_trending", e.target.value === "" ? null : e.target.value === "true")}><option value="">No preference</option><option value="true">Yes, surprise me</option><option value="false">I prefer familiar favorites</option></select></label></>}
+            {step === 3 && <><StepTitle title="What makes it worth it?">Everyone shops differently. Tell us what matters to you.</StepTitle><Choices label="My priorities" options={priorities} selected={p.priorities} onChange={v => preference("priorities", v)} /><fieldset className="mt-6"><legend className="mb-3 font-semibold">My shopping style</legend><div className="grid gap-2 sm:grid-cols-2">{styles.map(([id, title, note]) => <label key={id} className={`cursor-pointer rounded-2xl border p-4 ${p.shopping_style === id ? "border-accent bg-brand-50" : "border-ink/10"}`}><input className="mr-2 accent-blue-600" type="radio" name="shopping-style" value={id} checked={p.shopping_style === id} onChange={() => preference("shopping_style", id)} /><span className="text-sm font-semibold">{title}</span><span className="mt-2 block text-xs text-ink/60">{note}</span></label>)}</div></fieldset><div className="mt-6"><p className="mb-3 text-sm font-semibold">Typical budget per product {`(${draft.currency || "NGN"})`} · Optional</p><div className="grid grid-cols-2 gap-3"><Input label="Minimum" type="number" min={0} max={1e12} step="any" value={p.budget_min ?? ""} onChange={e => preference("budget_min", e.target.value === "" ? null : e.target.value)} /><Input label="Maximum" type="number" min={0} max={1e12} step="any" value={p.budget_max ?? ""} onChange={e => preference("budget_max", e.target.value === "" ? null : e.target.value)} /></div><p className="mt-2 text-xs text-ink/55">Budgets use your preferred currency; an empty preference means NGN.</p></div><label className="mt-6 block text-sm font-semibold">Open to new and trending products?<select className="field mt-2" value={p.discover_trending === null ? "" : String(p.discover_trending)} onChange={e => preference("discover_trending", e.target.value === "" ? null : e.target.value === "true")}><option value="">No preference</option><option value="true">Yes, surprise me</option><option value="false">I prefer familiar favorites</option></select></label></>}
             {step === 4 && <><StepTitle title="Your next great find">What would you like us to keep an eye out for? Choose the kinds of recommendations that interest you.</StepTitle><Choices label="I'd like to discover" options={recommendations} selected={p.recommendations} onChange={v => preference("recommendations", v)} /><div className="mt-7 rounded-2xl bg-brand-50 p-5 text-sm leading-relaxed text-ink/70">Your choices are saved to your account. Shopping activity is separate from these preferences, and you can change your answers in Settings.</div></>}
           </div>
           {error && <p className="mt-5 text-sm text-red-600" role="alert">{error}</p>}

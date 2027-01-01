@@ -1,11 +1,9 @@
 import asyncio
 from typing import Any
-
 import asyncpg
 import redis.asyncio as redis
 from fastapi import APIRouter
 from groq import AsyncGroq
-
 from app.core.config import settings
 
 router = APIRouter(prefix="/api/v1", tags=["health"])

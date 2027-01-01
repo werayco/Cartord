@@ -118,6 +118,9 @@ async def login_or_create(
         if role == "buyer":
             from app.models.user_preferences import UserPreferences
             db.add(UserPreferences(user_id=user.id))
+        else:
+            from app.models.user_preferences import SellerPreferences
+            db.add(SellerPreferences(user_id=user.id))
         db.add(
             OutboxEvent(
                 event_type=f"{role}.registered",

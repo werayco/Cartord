@@ -7,8 +7,9 @@ import { useAsync } from "../../hooks/useAsync";
 import { ProductCard, ProductVisual, StockBadge } from "../../components/ProductCard";
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
-import { EmptyState, ErrorState, GapNotice, Skeleton } from "../../components/ui/feedback";
+import { EmptyState, ErrorState, Skeleton } from "../../components/ui/feedback";
 import { money } from "../../lib/format";
+import { ProductCheckout } from "../../components/ProductCheckout";
 
 export default function ProductDetail() {
   const { sku = "" } = useParams();
@@ -18,6 +19,7 @@ export default function ProductDetail() {
   const { addToCart, toggleWish, isWished, pushRecent } = useShop();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
 
   const { data, loading, error, reload } = useAsync((s) => searchApi.all(s), []);
@@ -30,6 +32,8 @@ export default function ProductDetail() {
 
   useEffect(() => {
     setSelectedImageId(null);
+    setQty(1);
+    setAdded(false);
   }, [product?.sku]);
 
   if (error) return <div className="mx-auto max-w-5xl px-4 py-10"><ErrorState message={error} onRetry={reload} /></div>;
@@ -85,23 +89,24 @@ export default function ProductDetail() {
 
           {role === "buyer" ? (
             <div className="mt-6 space-y-3">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center rounded-full border border-ink/15 bg-surface">
-                  <button className="p-2.5 disabled:opacity-40" onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={qty <= 1} aria-label="Decrease quantity"><Icon name="minus" size={16} /></button>
+                  <button className="p-2.5 disabled:opacity-40" onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={checkoutBusy || qty <= 1} aria-label="Decrease quantity"><Icon name="minus" size={16} /></button>
                   <span className="w-8 text-center text-sm font-bold" aria-live="polite">{qty}</span>
-                  <button className="p-2.5 disabled:opacity-40" onClick={() => setQty((q) => Math.min(max, q + 1))} disabled={qty >= max} aria-label="Increase quantity"><Icon name="plus" size={16} /></button>
+                  <button className="p-2.5 disabled:opacity-40" onClick={() => setQty((q) => Math.min(max, q + 1))} disabled={checkoutBusy || qty >= max} aria-label="Increase quantity"><Icon name="plus" size={16} /></button>
                 </div>
                 <Button disabled={soldOut} onClick={() => { addToCart(product, qty); setAdded(true); }}>
-                  <Icon name="cart" size={16} /> {soldOut ? "Unavailable" : "Add to cart"}
+                  <Icon name="cart" size={16} /> {soldOut ? "Unavailable" : "Save to cart"}
                 </Button>
                 <Button variant="outline" onClick={() => toggleWish(product)} aria-pressed={isWished(product.sku)}>
                   <Icon name="heart" size={16} className={isWished(product.sku) ? "fill-red-500 text-red-500" : ""} />
-                  {isWished(product.sku) ? "Saved" : "Save"}
+                  {isWished(product.sku) ? "Wishlisted" : "Wishlist"}
                 </Button>
               </div>
+              <ProductCheckout key={`${product.sku}:${qty}`} product={product} quantity={qty} onSubmittingChange={setCheckoutBusy} />
               {added && (
                 <p role="status" className="text-sm text-accent">
-                  Added to your cart. <Link to="/buyer/cart" className="font-semibold underline">Go to cart</Link>
+                  Saved to your cart on this device for later.
                 </p>
               )}
             </div>
@@ -112,11 +117,6 @@ export default function ProductDetail() {
           ) : (
             <p className="mt-6 text-sm text-ink/60">Sign in with a buyer account to purchase.</p>
           )}
-          <div className="mt-6">
-            <GapNotice title="Categories and reviews">
-              Product categories and customer reviews are not currently supported.
-            </GapNotice>
-          </div>
         </div>
       </div>
 

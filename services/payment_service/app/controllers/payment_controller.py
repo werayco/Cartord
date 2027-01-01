@@ -6,6 +6,8 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 from app.core.logging import logger
+from app.core.config import settings
+from app.services.exchange_rates import wallet_display
 from app.core.schemas import PaymentStatus, Roles
 from app.models import (
     OutboxEvent,
@@ -179,6 +181,7 @@ class PaymentProcessorController(TransferController):
                 "item_amount": str(Decimal(str(unit_price)) * quantity),
                 "seller_id": seller_id,
             }]
+            items = [{**item, "item_amount": str(Decimal(str(item["item_amount"])))} for item in items]
             subtotal = sum((Decimal(str(item["item_amount"])) for item in items), Decimal("0"))
             if not subtotal.is_finite() or subtotal <= 0 or any(
                 Decimal(str(item["item_amount"])) <= 0 or item["item_quantity"] <= 0 for item in items
@@ -243,7 +246,7 @@ class PaymentProcessorController(TransferController):
                         "payment_id": str(payment.id),
                         "order_id": order_id,
                         "customer_id": customer_id,
-                        "subtotal": float(subtotal),
+                        "subtotal": str(subtotal),
                         "status": status.value,
                         "email": email,
                         "customer_name": order_event.get("customer_name"),
@@ -315,8 +318,7 @@ class PaymentProcessorController(TransferController):
             )
 
     @staticmethod
-    async def get_buyer_wallet(db: AsyncSession, current_user: dict):
-
+    async def get_buyer_wallet(db: AsyncSession, current_user: dict, display_currency: str = "NGN"):
         if current_user["role"] != Roles.BUYER.value:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="Access denied"
@@ -328,13 +330,6 @@ class PaymentProcessorController(TransferController):
             )
 
             wallets = result.scalar_one_or_none()
-
-            # Wallet creation is normally handled asynchronously from the
-            # buyer.registered event.  A registration can complete before
-            # Debezium/payment has caught up, though, so do not return None
-            # (which makes FastAPI raise ResponseValidationError).  Creating
-            # the row here is idempotent and also repairs accounts whose
-            # registration event was missed.
             if wallets is None:
                 wallets = UserWallet(customer_id=current_user["id"])
                 db.add(wallets)
@@ -342,7 +337,6 @@ class PaymentProcessorController(TransferController):
                     await db.commit()
                     await db.refresh(wallets)
                 except IntegrityError:
-                    # Another request/event created it concurrently.
                     await db.rollback()
                     wallets = (
                         await db.execute(
@@ -354,7 +348,9 @@ class PaymentProcessorController(TransferController):
                     if wallets is None:
                         raise
 
-            return wallets
+            return {"initial_amount": wallets.initial_amount, "current_balance": wallets.current_balance,
+                    "currency": "NGN", "display": await wallet_display(
+                        db, wallets.current_balance, display_currency, settings.EXCHANGE_RATE_MAX_AGE_HOURS)}
 
         except Exception as e:
             logger.error(f"Error retrieving buyer wallets: {e}")

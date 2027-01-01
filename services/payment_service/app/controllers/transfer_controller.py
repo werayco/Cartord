@@ -72,7 +72,7 @@ class TransferController:
             raise HTTPException(404, "Recipient wallet not found")
         now = datetime.now(timezone.utc)
         recent = (await db.execute(select(Transfer.id).where(
-            Transfer.sender_id == sender_id, Transfer.created_at > now - timedelta(seconds=60)
+            Transfer.sender_id == sender_id, Transfer.status != "awaiting_confirmation", Transfer.created_at > now - timedelta(seconds=60)
         ).limit(1))).first()
 
         if recent:
@@ -166,7 +166,15 @@ class TransferController:
         otp = f"{secrets.randbelow(1000000):06d}"
         row.otp_hash = hashlib.sha256(otp.encode()).hexdigest()
 
-        row.otp_expires_at = now + timedelta(minutes=10)
+        from app.models.transfer_quote import TransferQuote
+        quote = (await db.execute(select(TransferQuote).where(TransferQuote.transfer_id == row.id))).scalar_one_or_none()
+        if quote is not None and quote.expires_at <= now:
+            raise HTTPException(409, "Quote expired. Review a new transfer.")
+        if quote is not None and quote.otp_last_sent_at and quote.otp_last_sent_at > now - timedelta(minutes=1):
+            raise HTTPException(429, "Please wait a minute before requesting another code")
+        if quote is not None:
+            quote.otp_last_sent_at = now
+        row.otp_expires_at = min(now + timedelta(minutes=10), quote.expires_at) if quote else now + timedelta(minutes=10)
         emit(db, row, "transfer.otp.requested", user_email=user["email"], otp=otp)
         await db.commit()
         return response(row)
@@ -174,7 +182,7 @@ class TransferController:
     @staticmethod
     async def cancel_transfer(transfer_id, user, db):
         row = await owned(db, transfer_id, user)
-        if row.status in ("awaiting_otp", "pending"):
+        if row.status in ("awaiting_confirmation", "awaiting_otp", "pending"):
             row.status = "cancelled"
             row.otp_hash = None
             await db.commit()

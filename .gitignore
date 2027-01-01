@@ -11,3 +11,8 @@ inventory-s3-policy.json
 restore-monitoring.ps1
 restore-monitoring.ps1
 cartord-secret.json
+# Local, isolated Phase 1 verification tools
+.phase1-tools/
+.venv-phase1/
+.phase1-browser/
+.phase1-checks/

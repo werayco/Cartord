@@ -1,3 +1,4 @@
+from decimal import Decimal
 from datetime import timedelta
 from typing import Annotated
 from uuid import UUID
@@ -19,6 +20,9 @@ from app.services.memory_service import (
     search_memories)
 
 from app.services.token_provider import TokenDelegationError, get_token, invalidate
+from app.services.wallet_display import fetch_wallet_display
+from app.services.price_search import search_price_range
+from app.services.money_display import payment_display
 
 breaker = CircuitBreaker(fail_max=5, timeout_duration=timedelta(seconds=30))
 
@@ -67,21 +71,16 @@ async def fetch_item_details(query: str, user_id: str) -> dict:
     return await call_service("GET", url, user_id, "catalog:read", params={"query": query})
 
 @tool
-async def search_products_by_price(max_price: float,user_id: Annotated[str, InjectedState("user_id")],min_price: float = 0,query: str | None = None) -> dict:
-    """Find currently in-stock products in Nigerian naira within a price range.
-    Use this for requests such as “show me products under ₦50,000”. Pass
-    max_price=50000 and leave min_price at zero. Prices are numeric naira;
-    do not pass a currency symbol or commas.
+async def search_products_by_price(max_price: Decimal,user_id: Annotated[str, InjectedState("user_id")],min_price: Decimal = Decimal("0"),query: str | None = None,currency: str | None = None) -> dict:
+    """Find in-stock products within an NGN or USD budget.
+    For 'under USD 35.89', pass max_price=35.89 and currency='USD'.
+    For naira use currency='NGN'. If unspecified, omit currency to use the
+    customer's saved preference. This tool converts budgets using a fresh rate;
+    never convert them yourself. Present display_price with display_currency.
     """
     writer = get_stream_writer()
     writer({"type": "thought", "message": "Looking for products in that price range..."})
-    result = await call_service("GET",f"{settings.INVENTORY_BASE_URL}/api/v1/inventory/search/by-price",user_id,"catalog:read",
-        params={"max_price": max_price,"min_price": min_price,"query": query,"limit": 20},
-    )
-    if result.get("error"):
-        return {"error": result.get("message", "Product search unavailable.")}
-    products = result.get("response") or []
-    return {"products": products,"count": len(products),"max_price": max_price,"min_price": min_price}
+    return await search_price_range(max_price, min_price, currency, query, user_id, call_service)
 
 
 @tool
@@ -151,7 +150,7 @@ async def get_order_summary(user_id: Annotated[str, InjectedState("user_id")]) -
                 "total_amount": raw.get("total_amount"),
                 "sku": raw.get("sku") or "",
                 "quantity": int(raw.get("quantity") or 0),
-                "unit_price": float(raw.get("unit_price") or 0),
+                "unit_price": Decimal(raw.get("unit_price") or 0),
                 "status": raw.get("status") or "",
                 "created_at": raw.get("created_at") or "",
             }
@@ -164,7 +163,7 @@ async def get_order_summary(user_id: Annotated[str, InjectedState("user_id")]) -
                 "kind": "order_history",
                 "total_orders": int(result.get("total_orders") or 0),
                 "delivered_orders": int(result.get("delivered_orders") or 0),
-                "total_spend": float(result.get("total_spend") or 0),
+                "total_spend": Decimal(result.get("total_spend") or 0),
                 "orders": orders,
             },
         }
@@ -176,7 +175,7 @@ async def get_order_summary(user_id: Annotated[str, InjectedState("user_id")]) -
 
     delivered_orders = int(result.get("delivered_orders") or 0)
 
-    total_spend = float(result.get("total_spend") or 0)
+    total_spend = str(result.get("total_spend") or "0")
 
     return {
         "total_orders": total_orders,
@@ -192,15 +191,10 @@ async def get_wallet_balance(user_id: Annotated[str, InjectedState("user_id")]) 
 
     writer = get_stream_writer()
     writer({"type": "thought", "message": "Checking your wallet balance..."})
-    url = f"{settings.PAYMENT_BASE_URL}/wallets/buyer"
     writer({"type": "thought", "message": "Hold on a sec..."})
     writer({"type": "thought", "message": "Working on it..."})
 
-    result = await call_service("GET", url, user_id, "wallet:read")
-
-    if result.get("error"):
-        return {"error": result.get("message", "Wallet balance unavailable.")}
-    return f"Current_balance of the user is {result['current_balance']}"
+    return await fetch_wallet_display(user_id, call_service)
 
 
 def _extract_status_ids(query: str) -> list[UUID]:
@@ -242,7 +236,8 @@ async def get_payment_status(user_id: Annotated[str, InjectedState("user_id")], 
     if isinstance(payment_id, dict):
         return payment_id
     base = transfer_base_url().removesuffix("/transfers")
-    return await call_service("GET", f"{base}/payments/{payment_id}", user_id, "wallet:read")
+    result = await call_service("GET", f"{base}/payments/{payment_id}", user_id, "wallet:read")
+    return await payment_display(result, user_id, call_service)
 
 
 @tool

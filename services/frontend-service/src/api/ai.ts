@@ -1,3 +1,4 @@
+import { decimal, multiply } from "../lib/money";
 import { config } from "../config/env";
 import { request } from "./http";
 import { normalizeProduct, type Product } from "./types";
@@ -7,7 +8,7 @@ export type ChatStatus = "connecting" | "open" | "closed";
 export interface ProductChoice {
   number: number;
   name: string;
-  price: number;
+  price: string;
   description: string;
   imageUrl?: string;
 }
@@ -15,16 +16,17 @@ export interface ProductChoice {
 export interface HistoryOrder {
   sku: string;
   quantity: number;
-  unitPrice: number;
+  unitPrice: string;
   status: string;
   createdAt: string;
 }
 
 export type ChatCard =
   | { kind: "product_choices"; items: ProductChoice[] }
-  | { kind: "order_summary"; name: string; sku: string; quantity: number; unitPrice: number; total: number; imageUrl?: string }
-  | { kind: "order_history"; totalOrders: number; deliveredOrders: number; totalSpend: number; orders: HistoryOrder[] }
+  | { kind: "order_summary"; name: string; sku: string; quantity: number; unitPrice: string; total: string; imageUrl?: string; displayCurrency?: "NGN" | "USD"; displayUnitPrice?: string; displayTotal?: string }
+  | { kind: "order_history"; totalOrders: number; deliveredOrders: number; totalSpend: string; orders: HistoryOrder[] }
   | { kind: "yes_no"; yes: string; no: string }
+  | { kind: "otp_actions"; actions: { label: string; value: "cancel" | "resend" }[] }
   | { kind: "shipping_address"; shippingAddress: string };
 
 export interface IncomingChat {
@@ -51,16 +53,31 @@ function readNumber(value: unknown): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+function readMoney(value: unknown): string | undefined {
+  if (typeof value !== "string" && typeof value !== "number") return undefined;
+  try { return decimal(value).toString(); } catch { return undefined; }
+}
+
 export function readCard(value: unknown): ChatCard | undefined {
   if (!value || typeof value !== "object") return undefined;
   const card = value as Record<string, unknown>;
+  if (card.kind === "otp_actions" && Array.isArray(card.actions)) {
+    const actions: Extract<ChatCard, { kind: "otp_actions" }>["actions"] = [];
+    for (const raw of card.actions) {
+      if (!raw || typeof raw !== "object") continue;
+      const action = raw as Record<string, unknown>;
+      if ((action.value !== "cancel" && action.value !== "resend") || actions.some(item => item.value === action.value)) continue;
+      actions.push({ value: action.value, label: action.value === "cancel" ? "Cancel" : "Resend OTP" });
+    }
+    return actions.length ? { kind: "otp_actions", actions } : undefined;
+  }
   if (card.kind === "product_choices" && Array.isArray(card.items)) {
     const items: ProductChoice[] = [];
     for (const raw of card.items) {
       if (!raw || typeof raw !== "object") continue;
       const item = raw as Record<string, unknown>;
       const number = readNumber(item.number);
-      const price = readNumber(item.price);
+      const price = readMoney(item.price);
       if (number === undefined || price === undefined || typeof item.name !== "string") continue;
       items.push({
         number,
@@ -75,7 +92,7 @@ export function readCard(value: unknown): ChatCard | undefined {
   if (card.kind === "order_history") {
     const totalOrders = readNumber(card.total_orders);
     const deliveredOrders = readNumber(card.delivered_orders);
-    const totalSpend = readNumber(card.total_spend);
+    const totalSpend = readMoney(card.total_spend);
     if (totalOrders === undefined || deliveredOrders === undefined || totalSpend === undefined) return undefined;
     const orders: HistoryOrder[] = [];
     if (Array.isArray(card.orders)) {
@@ -84,17 +101,17 @@ export function readCard(value: unknown): ChatCard | undefined {
         const item = raw as Record<string, unknown>;
         const lines = Array.isArray(item.order_items) && item.order_items.length
           ? item.order_items
-          : [{ sku: item.sku, item_quantity: item.quantity, item_amount: Number(item.quantity) * Number(item.unit_price) }];
+          : [{ sku: item.sku, item_quantity: item.quantity, item_amount: multiply(item.unit_price as string, readNumber(item.quantity) ?? 0) }];
         for (const rawLine of lines) {
           if (!rawLine || typeof rawLine !== "object") continue;
           const line = rawLine as Record<string, unknown>;
           const quantity = readNumber(line.item_quantity);
-          const amount = readNumber(line.item_amount);
+          const amount = readMoney(line.item_amount);
           if (!quantity || amount === undefined || typeof line.sku !== "string") continue;
           orders.push({
             sku: line.sku,
             quantity,
-            unitPrice: amount / quantity,
+            unitPrice: decimal(amount).div(quantity).toString(),
             status: typeof item.status === "string" ? item.status : "",
             createdAt: typeof item.created_at === "string" ? item.created_at : "",
           });
@@ -112,9 +129,12 @@ export function readCard(value: unknown): ChatCard | undefined {
     return { kind: "yes_no", yes, no };
   }
   if (card.kind === "order_summary" && typeof card.name === "string") {
+    const displayUnitPrice = readMoney(card.display_unit_price);
+    const displayTotal = readMoney(card.display_total);
+    const places = card.display_currency === "USD" ? 4 : 2;
     const quantity = readNumber(card.quantity);
-    const unitPrice = readNumber(card.unit_price);
-    const total = readNumber(card.total);
+    const unitPrice = readMoney(card.unit_price);
+    const total = readMoney(card.total);
     if (quantity === undefined || unitPrice === undefined || total === undefined) return undefined;
     return {
       kind: "order_summary",
@@ -123,6 +143,9 @@ export function readCard(value: unknown): ChatCard | undefined {
       quantity,
       unitPrice,
       total,
+      displayCurrency: card.display_currency === "NGN" || card.display_currency === "USD" ? card.display_currency : undefined,
+      displayUnitPrice: displayUnitPrice === undefined ? undefined : decimal(displayUnitPrice).toFixed(places),
+      displayTotal: displayTotal === undefined ? undefined : decimal(displayTotal).toFixed(places),
       imageUrl: typeof card.image_url === "string" && card.image_url ? card.image_url : undefined,
     };
   }

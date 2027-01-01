@@ -1,3 +1,4 @@
+from decimal import Decimal
 import secrets
 
 
@@ -26,8 +27,8 @@ class InventoryCRUD:
     @staticmethod
     async def search_available_by_price(
         db: AsyncSession,
-        max_price: float,
-        min_price: float = 0,
+        max_price: Decimal,
+        min_price: Decimal = Decimal("0"),
         query_text: str | None = None,
         limit: int = 20,
     ):
@@ -309,13 +310,16 @@ class InventoryCRUD:
             )
 
         result = await db.execute(
-            select(Inventory).where(Inventory.sku == inventory.sku)
+            select(Inventory).where(Inventory.sku == inventory.sku).with_for_update()
         )
 
         record = result.scalar_one_or_none()
 
         if not record:
             raise HTTPException(status_code=404, detail="Inventory item not found")
+
+        if record.reserved_quantity + inventory.reserved_quantity < 0:
+            raise HTTPException(status_code=409, detail="Cannot release more than reserved stock")
 
         free = record.available_quantity - record.reserved_quantity
 
@@ -337,7 +341,7 @@ class InventoryCRUD:
                 "remaining_quantity": record.available_quantity
                 - record.reserved_quantity,
                 "status": "successful",
-                "unit_price": record.unit_price,
+                "unit_price": str(record.unit_price),
                 "item_name": record.name,
                 "seller_id": record.seller_id,
             }
@@ -365,7 +369,7 @@ class InventoryCRUD:
 
         result = await db.execute(
             select(Inventory)
-            .where(Inventory.sku == sale.sku)
+            .where(Inventory.sku == sale.sku).with_for_update()
             .options(selectinload(Inventory.images))
         )
 

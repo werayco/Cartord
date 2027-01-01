@@ -68,159 +68,240 @@ An event-driven e-commerce ordering platform demonstrating resilient microservic
 
 # System Design
 
-Excalidraw overview: [view diagram](https://excalidraw.com/#json=VO1WdblZfp9knItQtbI-Q,IRz6M5c0A1t55nCuJuPqeA).
+Excalidraw overview: [view diagram](https://excalidraw.com/#json=SoocE1zfvD4vIlply1EJG,KMJ0V-AKUaF9Fqya4wGyPQ).
 
 ## Ordering Request Cycle
+
+The diagrams below redraw the four request cycles in the [source drawing](shared/images/hld.png). Arrows show request or event delivery; Kafka consumers poll the topics. Database/outbox writes are atomic within each service.
 
 Cart checkout creates one order ID for all items. See [cart checkout and migration notes](shared/docs/setups/cart-checkout.md) for the item format, retrieval endpoint, and deployment steps.
 
 ```mermaid
-flowchart LR
-    Buyer([Buyer])
-    OrderSvc[Order Service]
-    InvSvc[Inventory Service]
-    OrderDLQ[(Order DLQ)]
-    CDC1{{CDC}}
-    OrderTopic[[Order Topic]]
-    PaySvc[Payment Service]
-    PayDLQ[(Payment DLQ Topic)]
-    CDC2{{CDC}}
-    PayTopic[[Payment Topic]]
-    NotifSvc[Notification Service]
-    NotifDLQ[(Notification DLQ Topic)]
+flowchart TB
+    Buyer([Buyer]) -->|"1. Place cart order with idempotency key"| Order[Order Service]
+    Order -->|"2. Reserve stock over HTTP"| Inventory[Inventory Service]
+    Inventory -->|"Prices, sellers and reservation result"| Order
+    Order -->|"3. Save pending order and event atomically"| OrderDB[(Order database and outbox)]
+    Order -->|"Accepted order and payment references"| Buyer
+    OrderDB --> OrderCDC{{Debezium CDC}}
+    OrderCDC --> OrderTopic[[order topic]]
+    OrderTopic -->|"4. order.created"| Payment[Payment Service]
+    Payment -->|"5. Wallet changes, payment and result event"| PaymentDB[(Payment database and outbox)]
+    PaymentDB --> PaymentCDC{{Debezium CDC}}
+    PaymentCDC --> PaymentTopic[[payment topic]]
+    PaymentTopic -->|"6. payment.succeeded or payment.failed"| Order
+    PaymentTopic -->|"Independent consumer group"| Notify[Notification Service]
+    Notify -->|"Payment outcome email"| Buyer
+    Order -->|"7. Final order status, pending operation and request"| OrderDB
+    OrderTopic -->|"8. inventory.finalization.requested: commit or release"| Inventory
+    Inventory -->|"9. Stock, receipt and result in one transaction"| InventoryDB[(Inventory database and outbox)]
+    InventoryDB --> InventoryCDC{{Debezium CDC}}
+    InventoryCDC --> InventoryTopic[[inventory topic]]
+    InventoryTopic -->|"10. inventory.finalization.result"| Order
+    Order -->|"Record completed or needs_review"| OrderDB
+    Retry[Reconciler: every 30 seconds] -->|"Republish overdue operations with the same operation ID"| OrderDB
+    Payment -.->|"Failed order-event handling"| OrderDLQ[[order.dlq]]
+    Notify -.->|"Failed notification handling"| PaymentDLQ[[payment.dlq]]
+    classDef service fill:#303030,stroke:#888,color:#fff;
+    classDef topic fill:#d3f9e8,stroke:#087f5b,color:#12372a;
+    classDef store fill:#d0ebff,stroke:#1971c2,color:#183153;
+    classDef cdc fill:#ffe3e3,stroke:#c92a2a,color:#5c2020;
+    classDef failure fill:#fff3bf,stroke:#a66f00,color:#513c00;
+    class Order,Inventory,Payment,Notify service;
+    class OrderTopic,PaymentTopic,InventoryTopic topic;
+    class OrderDB,PaymentDB,InventoryDB store;
+    class OrderCDC,PaymentCDC,InventoryCDC cdc;
+    class Retry,OrderDLQ,PaymentDLQ failure;
+```
 
-    Buyer -->|"(1) Place Order<br/>idempotency-key"| OrderSvc
-    OrderSvc -->|response| Buyer
+Order and Inventory retain failed finalization messages for retry rather than sending them to an Order DLQ. A confirmed order can still have pending inventory finalization.
 
-    OrderSvc -.->|"(2) reserve_item"| InvSvc
-    OrderSvc -.-> InvSvc
-    OrderSvc -.-> OrderDLQ
+## Inventory release and stock finalization through the outbox
 
-    OrderSvc -.->|"(3) order.created"| CDC1
-    CDC1 -.->|"(4) order.created"| OrderTopic
-    OrderTopic -->|"(5) order.created"| PaySvc
-    PaySvc --> PayDLQ
+Previously, Order saved its final status before calling Inventory over HTTP to finalize stock. If that call failed, the order could remain confirmed or cancelled while its reservation was still unfinished. Post-payment inventory release and stock commitment now use the transactional outbox, Debezium CDC, and Kafka, with a durable record of unfinished work.
 
-    PaySvc -->|"(6) payment.succeeded / payment.failed"| CDC2
-    CDC2 -.->|"(7) payment.succeeded / payment.failed"| PayTopic
+### Payment outcome and inventory action
 
-    OrderSvc -.->|"(9) consumes payment.succeeded / payment.failed"| PayTopic
-    NotifSvc -.->|"(8) consumes payment.succeeded / payment.failed"| PayTopic
-    NotifSvc -.-> NotifDLQ
+| Payment event | Order status | Inventory action | Stock changes |
+| --- | --- | --- | --- |
+| `payment.succeeded` | `confirmed` | `commit` | Reduce both `reserved_quantity` and `available_quantity` by the ordered quantity. |
+| `payment.failed` | `cancelled` | `release` | Reduce `reserved_quantity`; leave `available_quantity` unchanged so the released units can be reserved again. |
 
-    classDef service fill:#3a3a3a,stroke:#888,color:#fff;
-    classDef topic fill:#0f3d24,stroke:#2e8b57,color:#fff;
-    classDef dlq fill:#0f3a3f,stroke:#2aa4a4,color:#fff;
-    classDef cdc fill:#6b2b2b,stroke:#c05050,color:#fff;
-    class OrderSvc,InvSvc,PaySvc,NotifSvc service;
-    class OrderTopic,PayTopic topic;
-    class OrderDLQ,PayDLQ,NotifDLQ dlq;
-    class CDC1,CDC2 cdc;
+For example, when payment fails after reserving three units, the release operation removes those three units from the reservation count. It does not add three to `available_quantity`, because reservation did not subtract them from that field.
+
+### Release event flow
+
+1. Order consumes `payment.failed` from the `payment` topic and locks the pending order.
+2. **One Order database transaction** changes the order to `cancelled`, inserts a pending `order_inventory_operations` record, and writes an `inventory.finalization.requested` outbox event. The event contains `version`, `operation_id`, `order_id`, `action: "release"`, and the cart's SKU/quantity pairs. All three writes commit together or roll back together.
+3. Debezium publishes the request to the `order` topic. Inventory's finalization consumer receives it; Order does not make a post-payment HTTP release call.
+4. **One Inventory database transaction** locks the receipt and affected stock rows, validates every cart line, releases the reservations, records completion in `inventory_finalizations`, and writes `inventory.updated` events plus an `inventory.finalization.result` outbox event. A validation failure records `needs_review` without partially changing stock.
+5. Debezium publishes the result to the `inventory` topic. Order matches its operation ID, order ID, and action, then records `completed` or `needs_review` on the pending operation.
+
+Successful payments follow the same event flow with `action: "commit"`. These are separate local database transactions connected by events, not one transaction spanning both services. Consumers acknowledge handled messages only after processing succeeds.
+
+### Retries, duplicate protection, and reconciliation
+
+Order's background reconciler scans pending operations every 30 seconds, selecting up to 50 due operations per pass with `FOR UPDATE SKIP LOCKED`. It republishes requests with the **same operation ID**, updating the retry schedule in the same transaction. Retry delays increase up to five minutes, with no retry-count cutoff; pending work survives service restarts.
+
+Inventory's saved receipt prevents duplicate releases or stock deductions. If Inventory finished but Order never received the result, a repeated request republishes the saved result without changing stock again. Recovery depends on the outbox connectors and Kafka becoming available.
+
+The order detail and summary APIs expose `inventory_status` separately from the order's payment status. A `confirmed` order does not prove inventory processing has finished; fulfillment must wait for `inventory_status=completed`. Inconsistencies marked `needs_review`, and historical final orders without completion evidence (`unknown_legacy`), require investigation rather than automatic replay.
+
+Inspect unfinished operations with this read-only PowerShell command:
+
+```powershell
+docker exec order_service python -m app.jobs.reconcile_inventory
+```
+
+Initial stock reservation and cleanup when initial order placement fails still use HTTP. This implementation covers inventory finalization after payment; it does not remove every Order-to-Inventory HTTP call.
+
+See [inventory finalization, reconciliation, and rollout](shared/docs/inventory-finalization.md) for transaction boundaries, migrations, recovery commands, and remaining initial-reservation limitations.
+
+```mermaid
+sequenceDiagram
+    participant P as Payment topic
+    participant O as Order Service
+    participant OD as Order DB and outbox
+    participant C as Debezium and Kafka
+    participant I as Inventory Service
+    participant ID as Inventory DB and outbox
+    P->>O: payment.succeeded or payment.failed
+    O->>OD: Transaction: status, pending operation, request event
+    OD-->>O: Commit
+    O->>P: Commit handled Kafka offset
+    OD-->>C: inventory.finalization.requested
+    C->>I: Same operation ID, commit or release, cart items
+    I->>ID: Lock receipt and stock; validate all items
+    alt Valid pending operation
+        I->>ID: Apply stock changes, completed receipt, update and result events
+    else Stock or reservation inconsistency
+        I->>ID: needs_review receipt and result; no stock changes
+    else Matching duplicate
+        I->>ID: Re-emit saved result; no stock changes
+    end
+    ID-->>I: Commit transaction
+    I->>C: Commit handled Kafka offset
+    ID-->>C: inventory.finalization.result
+    C->>O: completed or needs_review
+    O->>OD: Record matching operation result
+    loop Pending operation is overdue
+        O->>OD: Reconciler writes request with same operation ID
+        OD-->>C: Republish request with capped backoff
+    end
 ```
 
 ## Inventory Request Cycle
 
 ```mermaid
 flowchart LR
-    Admin([Admin / Seller])
-    InvSvc[Inventory Service]
-    CDC{{CDC}}
-    InvTopic[[Inventory Topic]]
-    SearchSvc["Search Service<br/>(Elastic Search)"]
-    InvDLQ[(Inventory DLQ Topic)]
-
-    Admin -->|"request"| InvSvc
-    InvSvc -->|"(1) inventory data / response"| Admin
-
-    InvSvc -.->|"(3) inventory events"| CDC
-    CDC -.->|"(4) inventory events"| InvTopic
-    InvTopic -->|"(5) inventory events"| SearchSvc
-    SearchSvc --> InvDLQ
-
-    classDef service fill:#3a3a3a,stroke:#888,color:#fff;
-    classDef topic fill:#0f3d24,stroke:#2e8b57,color:#fff;
-    classDef dlq fill:#0f3a3f,stroke:#2aa4a4,color:#fff;
-    classDef cdc fill:#6b2b2b,stroke:#c05050,color:#fff;
-    class InvSvc,SearchSvc service;
-    class InvTopic topic;
-    class InvDLQ dlq;
+    Seller([Admin or verified seller]) -->|"1. Create, update or delete own listing"| Inventory[Inventory Service]
+    Inventory -->|"2. Product changes and event in one transaction"| DB[(Inventory database and outbox)]
+    Inventory -->|"Response after database commit"| Seller
+    DB --> CDC{{Debezium CDC}}
+    CDC -->|"3. inventory.created / updated / deleted"| Topic[[inventory topic]]
+    Topic -->|"4. Consume catalogue events"| Search[Search Service]
+    Search -->|"Index, update or remove document"| ES[(Elasticsearch)]
+    Search -.->|"Failed event handling"| DLQ[[inventory.dlq]]
+    classDef service fill:#303030,stroke:#888,color:#fff;
+    classDef topic fill:#d3f9e8,stroke:#087f5b,color:#12372a;
+    classDef store fill:#d0ebff,stroke:#1971c2,color:#183153;
+    classDef cdc fill:#ffe3e3,stroke:#c92a2a,color:#5c2020;
+    class Inventory,Search service;
+    class Topic,DLQ topic;
+    class DB,ES store;
     class CDC cdc;
 ```
 
 ## Authentication Request Cycle
 
 ```mermaid
-flowchart LR
-    User([Buyer / Seller])
-    AuthSvc[Auth Service]
-    CDC{{CDC}}
-    AuthTopic[[Auth Topic]]
-    PaySvc[Payment Service]
-    AuthDLQ[(Auth DLQ Topic)]
-
-    User -->|"request"| AuthSvc
-    AuthSvc -->|"(1) response"| User
-
-    AuthSvc -.->|"(3) auth events"| CDC
-    CDC -.->|"(4) user.registered"| AuthTopic
-    AuthTopic -->|"(5) user.registered"| PaySvc
-    PaySvc --> AuthDLQ
-
-    classDef service fill:#3a3a3a,stroke:#888,color:#fff;
-    classDef topic fill:#0f3d24,stroke:#2e8b57,color:#fff;
-    classDef dlq fill:#0f3a3f,stroke:#2aa4a4,color:#fff;
-    classDef cdc fill:#6b2b2b,stroke:#c05050,color:#fff;
-    class AuthSvc,PaySvc service;
-    class AuthTopic topic;
-    class AuthDLQ dlq;
+flowchart TB
+    User([Buyer or seller]) -->|"1. Register, sign in or request account email"| Auth[Auth Service]
+    Auth -->|"2. Validate request and return response"| User
+    Auth -->|"Account changes and event in one transaction"| DB[(Auth database and outbox)]
+    DB --> CDC{{Debezium CDC}}
+    CDC -->|"3. Auth events"| Topic[[auth topic]]
+    Topic -->|"4. buyer.registered / seller.registered"| Payment[Payment Service]
+    Payment -->|"Create matching wallet"| WalletDB[(Payment database)]
+    Topic -->|"5. account.verification.requested / password.reset.requested"| Notify[Notification Service]
+    Notify -->|"6. Verification or password-reset email"| User
+    Payment -.->|"Failed registration-event handling"| AuthDLQ[[auth.dlq]]
+    Notify -.->|"Current notification failure destination"| NotifyDLQ[[payment.dlq]]
+    classDef service fill:#303030,stroke:#888,color:#fff;
+    classDef topic fill:#d3f9e8,stroke:#087f5b,color:#12372a;
+    classDef store fill:#d0ebff,stroke:#1971c2,color:#183153;
+    classDef cdc fill:#ffe3e3,stroke:#c92a2a,color:#5c2020;
+    class Auth,Payment,Notify service;
+    class Topic,AuthDLQ,NotifyDLQ topic;
+    class DB,WalletDB store;
     class CDC cdc;
 ```
 
 ## AI Chat Request Cycle
 
 ```mermaid
-flowchart LR
-    Buyer([Buyer])
-    AISvc[AI Service]
-    CDC{{CDC}}
-    ChatTopic[[Chat Topic]]
-    AIConsumer[AI Consumer]
-    ChatDLQ[(Chat DLQ Topic)]
-
-    Buyer -->|"{#quot;content#quot;: #quot;how are you?#quot;}"| AISvc
-    AISvc -->|"(1) stream responses"| Buyer
-
-    AISvc -.->|"(3) message.created"| CDC
-    CDC -.->|"(4) message.created"| ChatTopic
-    ChatTopic -->|"(5)"| AIConsumer
-    AIConsumer --> ChatDLQ
-    AIConsumer -->|"response"| AISvc
-
-    classDef service fill:#3a3a3a,stroke:#888,color:#fff;
-    classDef topic fill:#0f3d24,stroke:#2e8b57,color:#fff;
-    classDef dlq fill:#0f3a3f,stroke:#2aa4a4,color:#fff;
-    classDef cdc fill:#6b2b2b,stroke:#c05050,color:#fff;
-    class AISvc,AIConsumer service;
-    class ChatTopic topic;
-    class ChatDLQ dlq;
+flowchart TB
+    Buyer([Buyer]) <-->|"1. Messages and streamed replies"| WS[WebSocket endpoint and Redis bridge]
+    WS --> API[AI Service]
+    API -->|"2. Save message and message.created atomically"| DB[(Chat database and outbox)]
+    DB --> CDC{{Debezium CDC}}
+    CDC -->|"3. message.created"| Topic[[chat topic]]
+    Topic -->|"4. Consume message"| Consumer[AI Consumer]
+    Consumer -->|"5. Run or resume conversation"| Agent[Cartord AI Agent / LangGraph]
+    Agent -->|"6. Stream tokens, cards and questions"| Consumer
+    Consumer -->|"7. Publish conversation updates"| Redis[(Redis Pub/Sub channel)]
+    Redis -->|"8. Forward live updates"| WS
+    Consumer -->|"Persist completed reply"| DB
+    Consumer -.->|"Failed message handling"| DLQ[[chat.dlq]]
+    Agent <--> Checkpoints[(PostgreSQL checkpoints)]
+    subgraph Tools[Agent tools]
+        direction TB
+        Search[search_products_by_price]
+        Address[change_delivery_address]
+        Orders[get_order_summary]
+        Balance[get_wallet_balance]
+        Payment[get_payment_status]
+        Transfer[get_transfer_status]
+        History[get_transfer_history]
+        FAQ[get_faq_response]
+        Remember[remember_user_preference]
+        Recall[search_user_memory]
+        Forget[forget_user_memory]
+    end
+    Agent --> Search & Address & Orders & Balance & Payment & Transfer & History & FAQ & Remember & Recall & Forget
+    classDef service fill:#303030,stroke:#888,color:#fff;
+    classDef topic fill:#d3f9e8,stroke:#087f5b,color:#12372a;
+    classDef store fill:#d0ebff,stroke:#1971c2,color:#183153;
+    classDef cdc fill:#ffe3e3,stroke:#c92a2a,color:#5c2020;
+    classDef tool fill:#f3e8ff,stroke:#845ec2,color:#42245e;
+    class WS,API,Consumer,Agent service;
+    class Topic,DLQ topic;
+    class DB,Redis,Checkpoints store;
     class CDC cdc;
+    class Search,Address,Orders,Balance,Payment,Transfer,History,FAQ,Remember,Recall,Forget tool;
 ```
 
 ## Wallet Transfers (Manual & AI-Assisted)
 
-Buyer-to-buyer wallet transfers support two entry points, both secured with 6-digit email OTPs, idempotency keys, SHA-256 OTP hashing (10-minute expiry), self-transfer checks, and row-locked atomic settlement via the outbox/CDC pipeline.
+Buyer-to-buyer wallet transfers support manual and AI-assisted entry points, secured with 6-digit email OTPs, hashed OTP storage, idempotency keys, self-transfer checks, and row-locked atomic settlement via the outbox/CDC pipeline. Money is stored and moved only in NGN; a sender can enter an NGN or USD amount for review.
 
 Both the transfer dialog and AI assistant look up recipients through **Auth Service**, which checks Redis first and queries its database on a cache miss. Transfer initiation, OTP verification, resend, cancellation, settlement, and status belong to **Payment Service**.
 
 1. Find the recipient: `GET /api/v1/auth/buyer/recipients?query=<username_or_email>`.
-2. Start: `POST /api/v1/wallets/transfers` with `recipient_id`, `amount`, and `idempotency_key`.
-3. Payment creates an `awaiting_otp` transfer and queues the OTP email in its outbox.
-4. Verify: `POST /api/v1/wallets/transfers/{id}/verify-otp`. Payment changes the status to `processing` and queues `transfer.execute.requested`.
-5. The payment consumer atomically debits, credits, updates the status, and queues the result event. The dialog polls `GET /api/v1/wallets/transfers/{id}` every 2.5 seconds after each response.
+2. Initialize: `POST /api/v1/wallets/transfers` with `recipient_id`, `amount` as a decimal string, `currency` (`NGN` or `USD`, default `NGN`), and `idempotency_key`. Optional fields are `recipient_name` and `conversation_id`.
+3. **Payment wraps transfer and quote initialization in one database transaction (`async with db.begin()`).** It locks the sender wallet, checks idempotency and the recipient wallet, reads a fresh USD/NGN rate directly from PostgreSQL when needed, and calculates the NGN amount using `Decimal` with half-up rounding to two decimal places. It inserts both the `wallet_transfers` row in `awaiting_confirmation` status and its linked `transfer_quotes` row, then commits them together. Any failure rolls back both inserts. No OTP is sent and no balance is debited or reserved at this stage.
+4. Review: the response contains `id` (transfer ID), `quote_id`, `status`, `amount`, `currency`, `amount_ngn`, `rate`, and `expires_at`. The UI shows the entered amount and actual NGN debit. A quote lasts at most five minutes and cannot outlive the source rate. Missing or stale USD rates block creation; USD is never silently treated as NGN. The converted amount must be between NGN 0.01 and NGN 1,000,000.
+5. Confirm: `POST /api/v1/wallets/transfers/{id}/confirm` takes no monetary fields and creates no new transfer or quote. In a separate transaction, Payment locks the sender-owned transfer and quote, checks expiry and their matching NGN amount, changes the status to `awaiting_otp`, and writes `transfer.otp.requested` to the outbox atomically. Notification sends the email after CDC publishes the event. Repeated confirmation returns the existing status without issuing another OTP.
+6. Verify: `POST /api/v1/wallets/transfers/{id}/verify-otp` authorizes the stored NGN amount. Payment changes the status to `processing` and queues `transfer.execute.requested`. OTP expiry is capped by the quote deadline. `POST /api/v1/wallets/transfers/{id}/resend-otp` retains the one-minute cooldown and cannot extend that deadline; pending transfers can be cancelled through `POST /api/v1/wallets/transfers/{id}/cancel`.
+7. Settle: the payment consumer atomically debits the sender, credits the recipient, updates the status, and queues the result event. It uses the stored NGN amount without recalculating the exchange rate. The dialog polls `GET /api/v1/wallets/transfers/{id}` every 2.5 seconds after each response.
+
+**Quote-to-transfer mapping:** `transfer_quotes.transfer_id` stores the associated `wallet_transfers.id` and is unique. The quote preserves the original input amount/currency, accepted rate, NGN amount, sender, recipient, creation time, and expiry; the transfer holds the NGN amount and execution state. For example, USD 10.00 at 1,500 NGN per USD produces a quote with `amount_ngn = 15000.00` and a linked transfer with `amount = 15000.00`. Recipient currency preferences do not change the amount credited.
+
+Retries with the same idempotency key and matching details return the original transfer and quote, including their original rate. Reusing the key with different details is rejected. There is one creation endpoint, not separate quote and transfer creation requests. No database transaction remains open while the user reviews the transfer or enters the OTP.
 
 The AI flow pauses for the OTP and uses the same payment endpoints; it does not generate or verify OTPs itself. Notification sends OTP emails from the payment outbox events.
 
-**Existing installations:** run the payment migrations before deploying this change; no recipient-directory backfill is needed. See [payment transfer rollout instructions](shared/docs/setups/payment-transfers.md).
+**Existing installations:** apply the payment migrations through the controlled rollout workflow, including the exchange-rate and transfer-quote revisions. Reconcile any tables created by local startup with Alembic history first. See [quote mapping, transaction boundaries, and migration notes](shared/docs/transfer-quotes.md) and [payment transfer rollout instructions](shared/docs/setups/payment-transfers.md).
 
 ```mermaid
 flowchart LR
@@ -228,9 +309,11 @@ flowchart LR
     AI[AI assistant] -->|Recipient lookup| Auth
     Auth -->|Check first| Redis[(Redis cache)]
     Auth -->|Cache miss| AuthDB[(Auth database)]
-    UI -->|Start, verify, status| Pay[Payment API]
-    AI -->|Start, verify| Pay
-    Pay -->|Transfer state and events| DB[(Payment database + outbox)]
+    UI -->|Initialize, confirm, verify, status| Pay[Payment API]
+    AI -->|Initialize, confirm, verify| Pay
+    Pay -->|One initialization transaction| Init[Transfer + linked quote]
+    Init --> DB[(Payment database + outbox)]
+    Pay -->|Confirmation transaction: OTP state + outbox event| DB
     DB --> CDC[Debezium]
     CDC --> Kafka[Payment topic]
     Kafka -->|OTP email| Notify[Notification service]
@@ -290,7 +373,7 @@ docker compose -f shared/compose_files/services.docker-compose.yml exec ai_servi
 
 Cases live in `services/ai_service/app/evals/`. These evaluate intent/slot accuracy and vector ranking (not end-to-end hybrid search) and may call configured model providers.
 
-### Authenticator-App MFA
+### Authenticator-App MFA (in progress)
 
 Buyers and sellers can enable optional TOTP MFA. Set `MFA_ENCRYPTION_KEY` (in Auth Service env or `cartord-secrets` on K8s) using:
 

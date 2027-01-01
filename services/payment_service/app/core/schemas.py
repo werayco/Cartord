@@ -28,9 +28,23 @@ class Roles(Enum):
 
 
 class WalletResponse(BaseModel):
-    initial_amount: float
+    initial_amount: Decimal
 
-    current_balance: float
+    current_balance: Decimal
+
+
+class WalletDisplay(BaseModel):
+    amount: Decimal
+    currency: str
+    approximate: bool
+    rate: Decimal | None = None
+    source_updated_at: str | None = None
+    expires_at: str | None = None
+
+
+class BuyerWalletResponse(WalletResponse):
+    currency: str = "NGN"
+    display: WalletDisplay
 
 
 class StartTransfer(BaseModel):

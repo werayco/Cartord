@@ -6,8 +6,9 @@ import { useAsync } from "../../hooks/useAsync";
 import { Button, LinkButton } from "../../components/ui/Button";
 import { Input, TextArea } from "../../components/ui/Input";
 import { PageHeader } from "../../components/ui/StatCard";
-import { ErrorState, GapNotice, InlineError, Skeleton } from "../../components/ui/feedback";
+import { ErrorState, InlineError, Skeleton } from "../../components/ui/feedback";
 import { hasErrors, positiveNumber, required, type Errors } from "../../lib/validate";
+import { decimal } from "../../lib/money";
 
 const MAX_IMAGE_COUNT = 5;
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -106,7 +107,7 @@ export default function ProductForm() {
       name: required(form.name, "Product name"),
       description: required(form.description, "Description"),
       sku: editing ? required(form.sku, "SKU") : undefined,
-      unit_price: positiveNumber(form.unit_price, "Price"),
+      unit_price: (() => { try { return decimal(form.unit_price).gt(0) ? undefined : "Price must be positive"; } catch { return "Enter a valid price"; } })(),
       available_quantity: positiveNumber(form.available_quantity, "Stock"),
     };
     setErrors(next);
@@ -118,7 +119,7 @@ export default function ProductForm() {
       name: form.name.trim(),
       description: form.description.trim(),
       sku: form.sku.trim(),
-      unit_price: Number(form.unit_price),
+      unit_price: form.unit_price,
       available_quantity: Math.floor(Number(form.available_quantity)),
       reserved_quantity: current?.reserved_quantity ?? 0,
       images: current?.images ?? [],
@@ -151,7 +152,7 @@ export default function ProductForm() {
   return (
     <>
       <PageHeader title={editing ? "Edit product" : "Add product"} subtitle={editing ? current?.name : "Create a new listing."} />
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,40rem)_1fr]">
+      <div className="max-w-3xl">
         <form onSubmit={submit} className="card space-y-4 p-6" noValidate>
           <Input label="Product name" value={form.name} onChange={set("name")} error={errors.name} />
           <TextArea label="Description" value={form.description} onChange={set("description")} error={errors.description} />
@@ -208,9 +209,6 @@ export default function ProductForm() {
             <LinkButton to="/seller/products" variant="outline">Cancel</LinkButton>
           </div>
         </form>
-        <GapNotice title="Listing details">
-          Product images are stored with the listing. Categories, custom attributes and a draft or published status are not currently supported.
-        </GapNotice>
       </div>
     </>
   );

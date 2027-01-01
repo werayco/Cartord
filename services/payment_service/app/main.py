@@ -1,28 +1,18 @@
 import asyncio
-
 from contextlib import asynccontextmanager
-
-
 import sentry_sdk
-
 from fastapi import FastAPI
-
 from fastapi.middleware.cors import CORSMiddleware
-
 from pyfiglet import Figlet
-
-
 from app import models
 from app.core.config import settings
-
 from app.db.session import Base, engine
-
 from app.kafka.consumer import kafka_manager
-
 from app.routers.payment_router import router as payment_router
 from app.routers.transfers import router as transfer_router
-
+from app.routers.exchange_rates import router as exchange_rate_router
 from app.services.telemetry import setup_telemetry
+from app.services.rate_limit_redis import rate_limit_redis
 
 
 if settings.SENTRY_DSN and "@" in settings.SENTRY_DSN:
@@ -38,8 +28,6 @@ f = Figlet(font="slant")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # PostgreSQL may restart independently of this pod.  Keep retrying startup
-    # instead of crashing the API/consumer and leaving Kafka work unprocessed.
     delay = 1
     while True:
         try:
@@ -67,6 +55,8 @@ async def lifespan(app: FastAPI):
     except asyncio.CancelledError:
         pass
 
+    await rate_limit_redis.aclose()
+
 
 app = FastAPI(lifespan=lifespan)
 
@@ -82,6 +72,7 @@ app.add_middleware(
 
 app.include_router(transfer_router)
 app.include_router(payment_router)
+app.include_router(exchange_rate_router)
 
 
 @app.get("/api/v1/health")

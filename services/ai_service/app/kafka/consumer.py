@@ -1,6 +1,8 @@
 import asyncio
+from contextlib import aclosing
+from concurrent.futures import ThreadPoolExecutor
 
-import json
+from app.core.serialization import serialize_event
 
 import re
 import time
@@ -115,11 +117,12 @@ class KafkaConsumer:
         self._running = True
 
         loop = asyncio.get_event_loop()
+        executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ai-kafka")
 
         try:
             while self._running:
                 # logger.debug("Polling Kafka for messages...")
-                msg = await loop.run_in_executor(None, self.consumer.poll, 0.1)
+                msg = await loop.run_in_executor(executor, self.consumer.poll, 0.1)
                 if msg is None:
                     continue
                 if msg.error():
@@ -143,12 +146,12 @@ class KafkaConsumer:
                     except Exception:
                         logger.exception("Failed to process transfer result")
                     finally:
-                        await loop.run_in_executor(None, self.consumer.commit, msg)
+                        await loop.run_in_executor(executor, self.consumer.commit, msg)
                     continue
 
                 if event_type != "message.created":
                     logger.debug("Ignoring Kafka event_type=%s", event_type)
-                    await loop.run_in_executor(None, self.consumer.commit, msg)
+                    await loop.run_in_executor(executor, self.consumer.commit, msg)
                     continue
 
                 key_bytes = msg.key()
@@ -157,7 +160,7 @@ class KafkaConsumer:
                 try:
                     payload = deserialize_from_json(value_bytes)
                     await self.handle_message_created(payload)
-                    await loop.run_in_executor(None, self.consumer.commit, msg)
+                    await loop.run_in_executor(executor, self.consumer.commit, msg)
 
                 except Exception as e:
                     logger.error(
@@ -172,10 +175,13 @@ class KafkaConsumer:
                         None, self._send_to_dlq, key_bytes, value_bytes, str(e)
                     )
 
-                    await loop.run_in_executor(None, self.consumer.commit, msg)
+                    await loop.run_in_executor(executor, self.consumer.commit, msg)
 
         finally:
-            self.consumer.close()
+            try:
+                await loop.run_in_executor(executor, self.consumer.close)
+            finally:
+                executor.shutdown(wait=True)
 
     async def _get_graph(self):
         if self._graph is None:
@@ -244,120 +250,121 @@ class KafkaConsumer:
         last_cancel_check = 0.0
 
         try:
-            async for mode, data in graph.astream(
+            async with aclosing(graph.astream(
                 resume_input,
                 stream_mode=["messages", "custom", "updates"],
                 config=config,
-            ):
-                now = time.monotonic()
-                if now - last_cancel_check >= CANCEL_CHECK_INTERVAL_SECONDS:
-                    last_cancel_check = now
-                    if await redis_client.get(f"cancelled:{message_id}"):
-                        logger.info("Graph execution cancelled message_id=%s", message_id)
-                        stream_metrics.finish(output_tokens or output_chunks)
-                        return
-                logger.debug("Graph stream event message_id=%s mode=%s", message_id, mode)
+            )) as stream:
+                async for mode, data in stream:
+                    now = time.monotonic()
+                    if now - last_cancel_check >= CANCEL_CHECK_INTERVAL_SECONDS:
+                        last_cancel_check = now
+                        if await redis_client.get(f"cancelled:{message_id}"):
+                            logger.info("Graph execution cancelled message_id=%s", message_id)
+                            stream_metrics.finish(output_tokens or output_chunks)
+                            return
+                    logger.debug("Graph stream event message_id=%s mode=%s", message_id, mode)
 
-                if mode == "custom":
-                    data = _mapping(data)
-
-                    await redis_client.publish(
-                        channel,
-                        json.dumps(
-                            {
-                                **data,
-                                "conversation_id": conversation_id,
-                                "message_id": message_id,
-                            }
-                        ),
-                    )
-
-                elif mode == "messages":
-                    message, metadata = data
-
-                    if (
-                        isinstance(message, AIMessage)
-                        and metadata.get("langgraph_node") == "general_agent"
-                        and isinstance(message.content, str)
-                        and message.content
-                    ):
-                        full_reply += message.content
-                        stream_metrics.observe_chunk()
-                        output_chunks += 1
-                        output_tokens = max(output_tokens, extract_usage(message)["output_tokens"])
+                    if mode == "custom":
+                        data = _mapping(data)
 
                         await redis_client.publish(
                             channel,
-                            json.dumps(
+                            serialize_event(
                                 {
-                                    "type": "token",
+                                    **data,
                                     "conversation_id": conversation_id,
                                     "message_id": message_id,
-                                    "delta": message.content,
                                 }
                             ),
                         )
 
-                elif mode == "updates":
-                    data = _mapping(data)
-                    if "__interrupt__" in data:
-                        interrupt_obj = data["__interrupt__"][0]
-                        value = interrupt_obj.value
-                        question = (
-                            value["question"] if isinstance(value, dict) else str(value)
-                        )
-                        payload = {
-                            "type": "question",
-                            "conversation_id": conversation_id,
-                            "message_id": message_id,
-                            "question": question,
-                        }
+                    elif mode == "messages":
+                        message, metadata = data
 
                         if (
-                            isinstance(value, dict)
-                            and isinstance(value.get("cards"), list)
-                            and value["cards"]
+                            isinstance(message, AIMessage)
+                            and metadata.get("langgraph_node") == "general_agent"
+                            and isinstance(message.content, str)
+                            and message.content
                         ):
-                            payload["cards"] = value["cards"]
-                        elif isinstance(value, dict) and value.get("card"):
-                            payload["card"] = value["card"]
+                            full_reply += message.content
+                            stream_metrics.observe_chunk()
+                            output_chunks += 1
+                            output_tokens = max(output_tokens, extract_usage(message)["output_tokens"])
 
-                        await redis_client.publish(channel, json.dumps(payload))
-                        stream_metrics.finish(output_tokens or output_chunks)
-                        if is_new_conversation:
-                            self._schedule_title_generation(conversation_id, content, user_llm_api_key)
-                        return
+                            await redis_client.publish(
+                                channel,
+                                serialize_event(
+                                    {
+                                        "type": "token",
+                                        "conversation_id": conversation_id,
+                                        "message_id": message_id,
+                                        "delta": message.content,
+                                    }
+                                ),
+                            )
 
-                    for node_name, node_update in data.items():
-                        if node_name == "general_agent" or not isinstance(node_update, dict):
-                            continue
-                        for msg in node_update.get("messages") or []:
+                    elif mode == "updates":
+                        data = _mapping(data)
+                        if "__interrupt__" in data:
+                            interrupt_obj = data["__interrupt__"][0]
+                            value = interrupt_obj.value
+                            question = (
+                                value["question"] if isinstance(value, dict) else str(value)
+                            )
+                            payload = {
+                                "type": "question",
+                                "conversation_id": conversation_id,
+                                "message_id": message_id,
+                                "question": question,
+                            }
+
                             if (
-                                isinstance(msg, AIMessage)
-                                and isinstance(msg.content, str)
-                                and msg.content
+                                isinstance(value, dict)
+                                and isinstance(value.get("cards"), list)
+                                and value["cards"]
                             ):
-                                full_reply += msg.content
-                                stream_metrics.observe_chunk()
-                                output_chunks += 1
-                                await redis_client.publish(
-                                    channel,
-                                    json.dumps(
-                                        {
-                                            "type": "token",
-                                            "conversation_id": conversation_id,
-                                            "message_id": message_id,
-                                            "delta": msg.content,
-                                        }
-                                    ),
-                                )
+                                payload["cards"] = value["cards"]
+                            elif isinstance(value, dict) and value.get("card"):
+                                payload["card"] = value["card"]
+
+                            await redis_client.publish(channel, serialize_event(payload))
+                            stream_metrics.finish(output_tokens or output_chunks)
+                            if is_new_conversation:
+                                self._schedule_title_generation(conversation_id, content, user_llm_api_key)
+                            return
+
+                        for node_name, node_update in data.items():
+                            if node_name == "general_agent" or not isinstance(node_update, dict):
+                                continue
+                            for msg in node_update.get("messages") or []:
+                                if (
+                                    isinstance(msg, AIMessage)
+                                    and isinstance(msg.content, str)
+                                    and msg.content
+                                ):
+                                    full_reply += msg.content
+                                    stream_metrics.observe_chunk()
+                                    output_chunks += 1
+                                    await redis_client.publish(
+                                        channel,
+                                        serialize_event(
+                                            {
+                                                "type": "token",
+                                                "conversation_id": conversation_id,
+                                                "message_id": message_id,
+                                                "delta": msg.content,
+                                            }
+                                        ),
+                                    )
 
         except Exception:
             logger.exception("Graph execution failed message_id=%s", message_id)
             stream_metrics.finish(output_tokens or output_chunks, status="error")
             await redis_client.publish(
                 channel,
-                json.dumps(
+                serialize_event(
                     {
                         "type": "error",
                         "conversation_id": conversation_id,
@@ -375,7 +382,7 @@ class KafkaConsumer:
 
         await redis_client.publish(
             channel,
-            json.dumps(
+            serialize_event(
                 {
                     "type": "done",
                     "conversation_id": conversation_id,
@@ -417,7 +424,7 @@ class KafkaConsumer:
 
         await redis_client.publish(
             channel,
-            json.dumps(
+            serialize_event(
                 {
                     "type": "transfer_result",
                     "conversation_id": conversation_id,
@@ -459,7 +466,7 @@ class KafkaConsumer:
             self.dlq_producer.produce(
                 topic="chat.dlq",
                 key=key_bytes,
-                value=json.dumps(
+                value=serialize_event(
                     {
                         "original_value": _redact(value_bytes),
                         "error": error,

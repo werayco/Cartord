@@ -4,7 +4,9 @@ COPY package.json package-lock.json* ./
 RUN npm install && chown -R node:node /app
 EXPOSE 5173
 USER node
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173", "--force"]
+# Compose persists node_modules separately from the source bind mount. Sync
+# dependencies on startup so that an older volume picks up package changes.
+CMD ["sh", "-c", "npm install && exec npm run dev -- --host 0.0.0.0 --port 5173 --force"]
 
 FROM node:20-alpine AS build
 WORKDIR /app

@@ -1,5 +1,5 @@
-import { RouteContent } from "./RouteContent";
-import { useState } from "react";
+﻿import { RouteContent } from "./RouteContent";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Logo } from "../Logo";
 import { Icon, type IconName } from "../ui/Icon";
@@ -26,6 +26,12 @@ function Navbar() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const isHome = pathname === "/";
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > (document.querySelector(".home-atmosphere")?.getBoundingClientRect().height ?? 300));
+    update(); window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, [pathname]);
   const themed = isHome || pathname === "/shop" || pathname.startsWith("/product/");
   const isBuyer = status === "authed" && role === "buyer";
   const accountMenu = role === "seller"
@@ -36,7 +42,7 @@ function Navbar() {
     `nav-swash-link rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${isActive ? (themed ? "landing-surface shadow-sm" : "bg-white/15") : (themed ? "landing-hover" : "hover:bg-white/10")}`;
 
   return (
-    <header className={`z-40 ${isHome ? "relative" : themed ? "landing-header sticky top-0 backdrop-blur" : "public-nav-solid sticky top-0 bg-brand-800 text-white"}`}>
+    <header className={`z-40 ${isHome ? `home-navbar sticky top-0 ${scrolled ? "is-scrolled" : ""}` : themed ? "landing-header sticky top-0 backdrop-blur" : "public-nav-solid sticky top-0 bg-brand-800 text-white"}`}>
       <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-3.5 sm:gap-3 sm:px-6">
         <Logo dark={!themed} />
         <nav className={`hidden items-center gap-1 ${isHome || themed ? "lg:flex absolute left-1/2 -translate-x-1/2" : "ml-4 lg:flex"}`} aria-label="Main">
@@ -138,9 +144,9 @@ function LandingFooter() {
   return (
     <footer className="mx-auto mb-6 w-full max-w-7xl px-4 sm:px-8 lg:px-10">
       <section className="mx-auto max-w-3xl px-4 py-16 text-center sm:py-20">
-        <p className="mb-4 text-amber-500" aria-label="5 star rating">★★★★★</p>
-        <blockquote className="text-2xl font-medium leading-tight tracking-tight text-ink sm:text-3xl">“Cartord makes it simple to discover great products and grow an independent store.”</blockquote>
-        <p className="mt-6 text-sm font-semibold text-ink">Nora Evans</p>
+        <div className="mb-4 flex justify-center gap-1 text-amber-500" role="img" aria-label="5 out of 5 stars">{Array.from({ length: 5 }, (_, index) => <Icon key={index} name="star" size={20} fill="currentColor" />)}</div>
+        <blockquote className="text-2xl font-medium leading-tight tracking-tight text-ink sm:text-3xl">&ldquo;Cartord makes it simple to discover great products and grow an independent store.&rdquo;</blockquote>
+        <p className="mt-6 text-sm font-semibold text-ink">Olanrewaju Eniola</p>
         <p className="mt-1 text-xs text-ink/55">Cartord customer</p>
       </section>
       <div className="landing-footer-panel rounded-2xl px-5 py-7 text-white/70 sm:px-8 lg:px-10 lg:py-9">
@@ -166,7 +172,7 @@ function LandingFooter() {
           ))}
         </nav>
         <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-white/25 pt-3 text-xs sm:mt-9">
-          <p>© {new Date().getFullYear()} Cartord. All rights reserved.</p>
+          <p>Â© {new Date().getFullYear()} Cartord. All rights reserved.</p>
           <a href="#" className={linkClass}>Back to top</a>
         </div>
       </div>
@@ -204,7 +210,7 @@ function Footer() {
           </ul>
         </div>
       </div>
-      <div className={`py-4 text-center text-xs ${themed ? "" : "border-t border-white/10"}`}>© {new Date().getFullYear()} Cartord</div>
+      <div className={`py-4 text-center text-xs ${themed ? "" : "border-t border-white/10"}`}>Â© {new Date().getFullYear()} Cartord</div>
     </footer>
   );
 }

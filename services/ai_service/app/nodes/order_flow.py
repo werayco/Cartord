@@ -14,6 +14,8 @@ from app.core.utils import _image_url, _order_summary, _price, _product_choices
 from app.core.utils import guard_interrupt_reply
 from app.services.agent_state import AgentState
 from app.services.agent_tools import call_service, fetch_item_details
+from app.services.wallet_display import fetch_wallet_display, wallet_balance_message
+from app.services.money_display import display_rate, converted_amount
 from app.services.llm_factory import get_chat_model
 
 
@@ -92,7 +94,7 @@ async def collect_order_details(
                 SystemMessage(
                     content=(
                         "Extract order details as JSON. "
-                        "Return product_query and quantity. "
+                        "Return product_query, quantity, and explicitly stated currency (NGN or USD). "
                         "Use null for missing values."
                     )
                 ),
@@ -106,6 +108,8 @@ async def collect_order_details(
 
         if slots.quantity:
             draft["quantity"] = slots.quantity
+        if slots.currency:
+            draft["currency"] = slots.currency
 
     return Command(goto="collect_order_details", update={"order_draft": draft})
 
@@ -237,7 +241,7 @@ async def validate_item(
 
     draft["product_name"] = item["name"]
 
-    draft["price"] = _price(item["unit_price"])
+    draft["price"] = str(_price(item["unit_price"]))
 
     draft["quantity"] = int(draft["quantity"])
 
@@ -286,7 +290,7 @@ async def check_wallet(
 
     balance = _price(wallet["current_balance"])
 
-    draft["price"] = price
+    draft["price"] = str(price)
 
     draft["quantity"] = quantity
 
@@ -305,7 +309,7 @@ async def check_wallet(
         )
 
     return Command(
-        goto="confirm_order", update={"order_draft": {**draft, "total": total}}
+        goto="confirm_order", update={"order_draft": {**draft, "total": str(total)}}
     )
 
 
@@ -325,11 +329,16 @@ async def confirm_order(
 
     draft = dict(state.get("order_draft") or {})
 
+    currency, rate = await display_rate(state["user_id"], call_service, draft.get("currency"))
+    places = 4 if currency == "USD" else 2
+    card = {**_order_summary(draft), "display_currency": currency,
+            "display_unit_price": converted_amount(draft["price"], rate, places),
+            "display_total": converted_amount(draft["total"], rate, places)}
     answer = interrupt(
         {
-            "question": "Should I place this order?",
+            "question": "Should I place this order? Your wallet will be charged in NGN; other currencies are display estimates.",
             "cards": [
-                _order_summary(draft),
+                card,
                 {"kind": "yes_no", "yes": "Yes", "no": "No"},
             ],
         }
@@ -449,9 +458,7 @@ async def wallet_balance_node(state: AgentState) -> Command[Literal["__end__"]]:
         }
     )
 
-    url = f"{settings.PAYMENT_BASE_URL}/wallets/buyer"
-
-    wallet = await call_service("GET", url, state["user_id"], "wallet:read")
+    wallet = await fetch_wallet_display(state["user_id"], call_service)
 
     if wallet.get("error"):
         writer(
@@ -465,6 +472,6 @@ async def wallet_balance_node(state: AgentState) -> Command[Literal["__end__"]]:
         message = "I couldn't check your wallet balance right now."
 
     else:
-        message = f"Your wallet balance is {wallet['current_balance']:.2f}."
+        message = wallet_balance_message(wallet)
 
     return Command(goto=END, update={"messages": [AIMessage(content=message)]})

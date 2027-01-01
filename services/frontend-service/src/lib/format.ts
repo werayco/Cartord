@@ -1,15 +1,9 @@
-import { config } from "../config/env";
+import { createElement } from "react";
+import { MoneyDisplay } from "../components/MoneyDisplay";
+import type { MoneyInput } from "./money";
 
-export function money(value: number | null | undefined): string {
-  try {
-    return new Intl.NumberFormat("en-NG", {
-      style: "currency",
-      currency: config.currency,
-      maximumFractionDigits: 0,
-    }).format(Number(value ?? 0));
-  } catch {
-    return `${config.currency} ${Number(value ?? 0).toLocaleString()}`;
-  }
+export function money(value: MoneyInput) {
+  return createElement(MoneyDisplay, { value });
 }
 
 export function compact(value: number): string {

@@ -16,6 +16,30 @@ from app.core.schemas import IntentClassification
 
 
 class TransactionToolsTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        preference = patch("app.services.money_display.preferred_currency", new=AsyncMock(return_value="NGN"))
+        preference.start()
+        self.addCleanup(preference.stop)
+
+    async def test_payment_amount_is_rendered_without_model_relabelling(self):
+        details = {"payment_id": str(uuid4()), "order_id": str(uuid4()),
+                   "amount": "0.01", "currency": "USD", "status": "SUCCESS"}
+        with patch.object(customer_agent, "get_chat_model") as model:
+            result = await customer_agent.Agent({"messages": [ToolMessage(
+                content=json.dumps(details), name="get_payment_status", tool_call_id="payment",
+            )]}, {})
+        model.assert_not_called()
+        self.assertIn("USD 0.01", result["messages"][0].content)
+
+    async def test_usd_product_search_tool_delegates_currency_conversion(self):
+        from decimal import Decimal
+        with patch.object(tools, "get_stream_writer", return_value=lambda _: None), patch.object(
+            tools, "search_price_range", new=AsyncMock(return_value={"products": [], "currency": "USD"})
+        ) as search:
+            result = await tools.search_products_by_price.coroutine(max_price=Decimal("35.89"), user_id="user", currency="USD")
+        search.assert_awaited_once_with(Decimal("35.89"), Decimal("0"), "USD", None, "user", tools.call_service)
+        self.assertEqual(result["currency"], "USD")
+
     async def test_reference_reply_keeps_payment_or_transfer_context(self):
         for intent in ("payment_detail", "transfer_detail"):
             with self.subTest(intent=intent), patch.object(intent_classifier, "get_chat_model") as model:

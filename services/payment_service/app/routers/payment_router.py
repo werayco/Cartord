@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.controllers.payment_controller import PaymentProcessorController
-from app.core.schemas import WalletResponse
+from app.core.schemas import WalletResponse, BuyerWalletResponse
+from typing import Literal
 from app.core.utils import get_current_user
 from app.db.session import get_db
 
@@ -25,8 +26,12 @@ async def get_seller_wallet(
     db: AsyncSession = Depends(get_db), current_user=Depends(get_current_user)):
     return await PaymentProcessorController.get_seller_wallet(db, current_user)
 
-@router.get("/buyer", response_model=WalletResponse)
+@router.get("/buyers", response_model=BuyerWalletResponse, include_in_schema=False)
+@router.get("/buyer", response_model=BuyerWalletResponse)
 async def get_buyer_wallet(
-    db: AsyncSession = Depends(get_db), current_user=Depends(get_current_user)
+    response: Response,
+    db: AsyncSession = Depends(get_db), current_user=Depends(get_current_user),
+    display_currency: Literal["NGN", "USD", ""] = "NGN",
 ):
-    return await PaymentProcessorController.get_buyer_wallet(db, current_user)
+    response.headers["Cache-Control"] = "no-store"
+    return await PaymentProcessorController.get_buyer_wallet(db, current_user, display_currency)

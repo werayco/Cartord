@@ -7,6 +7,7 @@ import { Logo } from "../Logo";
 import { Icon, type IconName } from "../ui/Icon";
 import { LinkButton } from "../ui/Button";
 import { useAuth } from "../../context/AuthContext";
+import { useOnboarding } from "../../context/OnboardingContext";
 import { initials } from "../../lib/format";
 import { AssistantShortcut } from "./AssistantShortcut";
 
@@ -27,6 +28,8 @@ const tone: Record<Variant, { active: string; badge: string; label: string }> = 
 
 export function DashboardLayout({ variant, nav }: { variant: Variant; nav: NavItem[] }) {
   const { user, logout } = useAuth();
+  const { profile } = useOnboarding();
+  const displayName = (variant === "buyer" || variant === "seller") ? profile?.preferred_name.trim() || user?.name || user?.username : user?.name || user?.username;
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 16);
@@ -43,14 +46,16 @@ export function DashboardLayout({ variant, nav }: { variant: Variant; nav: NavIt
   const hover = light ? "hover:bg-ink/5" : "hover:bg-white/10";
 
   const renderSidebar = (compact = false) => (
-    <div className={`flex h-full min-w-0 flex-col overflow-y-auto py-4 ${compact ? "px-2" : "px-4"} ${light ? "rounded-2xl bg-surface text-ink/75" : "bg-ink-800 text-white/80"}`}>
+    <div className={`dashboard-sidebar-panel flex h-full min-w-0 flex-col overflow-y-auto py-4 text-ink/80 ${compact ? "px-2" : "px-4"}`}>
       {compact ? (
-        <Link to={`/${variant}`} title="Dashboard home" aria-label="Dashboard home" className={`grid h-11 shrink-0 place-items-center rounded-xl ${hover}`}>
-          <img src="/cartord-icon.svg" width={128} height={128} alt="" className="h-10 w-10 object-contain" />
-        </Link>
+        <button type="button" onClick={() => setCollapsed(false)} title="Open sidebar" aria-label="Open sidebar" aria-controls="dashboard-sidebar" aria-expanded={false} className="chat-rail-logo relative mx-auto grid h-12 w-12 shrink-0 place-items-center rounded-full hover:bg-ink/10">
+          <img src="/cartord-icon.svg" alt="" className="chat-rail-mark w-8" />
+          <Icon name="panelLeft" size={22} className="chat-rail-expand absolute" />
+        </button>
       ) : (
-        <div className="px-2 py-2">
-          <Logo to={`/${variant}`} dark={!light} />
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-2">
+          <Logo to={`/${variant}`} />
+          <button type="button" onClick={() => setCollapsed(true)} className="hidden rounded-full p-2 text-ink/60 hover:bg-ink/10 lg:inline-flex" aria-label="Collapse sidebar" aria-controls="dashboard-sidebar" aria-expanded={true}><Icon name="panelLeft" size={20} /></button>
           {variant === "admin" && (
             <span className="mt-3 inline-block rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-bold text-white">
               Admin console
@@ -68,12 +73,12 @@ export function DashboardLayout({ variant, nav }: { variant: Variant; nav: NavIt
             title={compact ? item.label : undefined}
             onClick={() => setOpen(false)}
             className={({ isActive }) =>
-              `flex items-center rounded-xl py-2.5 text-sm font-semibold transition-colors ${compact ? "justify-center" : "gap-3 px-3"} ${
-                isActive ? t.active : hover
+              `flex items-center rounded-full py-3 text-sm font-medium transition-colors ${compact ? "justify-center" : "gap-3 px-3"} ${
+                isActive ? "bg-ink/10 text-ink" : "hover:bg-ink/5"
               }`
             }
           >
-            <Icon name={item.icon} size={18} className="shrink-0" />
+            <Icon name={item.icon} size={compact ? 22 : 20} className="shrink-0" />
             {!compact && item.label}
           </NavLink>
         ))}
@@ -100,16 +105,22 @@ export function DashboardLayout({ variant, nav }: { variant: Variant; nav: NavIt
       >
         <Icon name="logout" size={18} /> {!compact && "Log out"}
       </button>
+      <div className={`mt-3 flex items-center gap-3 ${compact ? "justify-center" : "px-2"}`}>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-600 text-xs font-bold text-white">
+          {user?.profile_picture_url ? <img src={user.profile_picture_url} alt="" className="h-full w-full object-cover" /> : initials(user?.name || user?.username || "?")}
+        </span>
+        {!compact && <span className="truncate text-base font-medium">{displayName || "Account"}</span>}
+      </div>
     </div>
   );
 
   return (
     <div
-      className={`fluid-backdrop dashboard-theme dashboard-grid min-h-screen lg:grid ${light ? "bg-canvas lg:p-3" : ""}`}
+      className={`fluid-backdrop dashboard-theme dashboard-grid min-h-screen lg:grid ${light ? "bg-canvas" : ""}`}
       data-light={light}
       data-collapsed={collapsed}
     >
-      <aside id="dashboard-sidebar" className={`sidebar-clip sticky hidden lg:block ${light ? "top-3 h-[calc(100dvh-1.5rem)]" : "top-0 h-screen"}`}>
+      <aside id="dashboard-sidebar" className="sidebar-clip sticky top-0 hidden h-dvh lg:block">
         <div className="dashboard-sidebar-content h-full">{renderSidebar(collapsed)}</div>
       </aside>
 
@@ -120,17 +131,6 @@ export function DashboardLayout({ variant, nav }: { variant: Variant; nav: NavIt
           <button aria-expanded={open} className="rounded-full p-2 hover:bg-ink/5 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
             <Icon name="menu" size={20} />
           </button>
-          <button
-            type="button"
-            className="hidden rounded-full p-2 hover:bg-ink/5 lg:inline-flex"
-            onClick={() => setCollapsed((value) => !value)}
-            aria-controls="dashboard-sidebar"
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            <Icon name="panelLeft" size={20} />
-          </button>
           <div className="ml-auto flex items-center gap-3">
             {variant !== "admin" && (
               <Link to="/shop" className="hidden rounded-full p-2 hover:bg-ink/5 sm:block" aria-label="Browse products">
@@ -138,12 +138,13 @@ export function DashboardLayout({ variant, nav }: { variant: Variant; nav: NavIt
               </Link>
             )}
             <ThemeToggle />
+            {variant === "buyer" && <Link to="/buyer/orders" className="rounded-full p-2 hover:bg-ink/5" aria-label="Order updates" title="Order updates"><Icon name="bell" size={20} /></Link>}
             <span className={`hidden rounded-full px-2.5 py-1 text-xs font-bold sm:inline ${t.badge}`}>{t.label}</span>
             <span className="flex items-center gap-2 text-sm font-semibold">
               <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-brand-600 text-xs font-bold text-white">
                 {user?.profile_picture_url ? <img src={user.profile_picture_url} alt="Profile" className="h-full w-full object-cover" /> : initials(user?.name || user?.username || "?")}
               </span>
-              <span className="hidden max-w-[10rem] truncate sm:inline">{user?.name || user?.username}</span>
+              <span className="hidden max-w-[10rem] truncate sm:inline">{displayName}</span>
             </span>
           </div>
         </header>

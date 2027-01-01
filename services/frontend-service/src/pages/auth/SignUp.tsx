@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+﻿import { Logo } from "../../components/Logo";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate, useSearchParams, useOutletContext } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { errorMessage } from "../../api/http";
 import { Input } from "../../components/ui/Input";
@@ -16,6 +17,8 @@ export default function SignUp() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [kind, setKind] = useState<Kind>(params.get("role") === "seller" ? "seller" : "buyer");
+  const { setLoginRole } = useOutletContext<{ setLoginRole: (role: Kind) => void }>();
+  useEffect(() => { setLoginRole(kind); }, [kind, setLoginRole]);
   const [form, setForm] = useState({ name: "", email: "", username: "", password: "", confirm: "", shipping_address: "" });
   const [errors, setErrors] = useState<Errors>({});
   const [apiError, setApiError] = useState<string | null>(null);
@@ -50,12 +53,12 @@ export default function SignUp() {
   };
 
   return (
-    <div className="w-full max-w-[22rem]">
-      <header className="text-center [container-type:inline-size]">
+    <div className="signin-form w-full max-w-[25rem]">
+      <header className="text-center [container-type:inline-size]"><div className="mb-7 flex justify-center"><Logo /></div>
         <h1 className="whitespace-nowrap text-[min(1.75rem,8cqi)] font-semibold tracking-tight">Create your Cartord account</h1>
         <p className="mt-2 text-sm text-ink/70">
           Already have an account?{" "}
-          <Link to="/signin" className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-accent hover:underline">
+          <Link to="/signin" className="inline-flex items-center gap-1 whitespace-nowrap font-bold text-ink/70 hover:underline">
             Sign in <Icon name="arrow" size={13} className="-rotate-45" />
           </Link>
         </p>
@@ -72,14 +75,14 @@ export default function SignUp() {
         <form onSubmit={submit} className="space-y-4" noValidate>
           <Input label="Full name" icon="user" autoComplete="name" value={form.name} onChange={set("name")} error={errors.name} />
           <Input label="Email address" icon="mail" type="email" autoComplete="email" value={form.email} onChange={set("email")} error={errors.email} placeholder="you@example.com" />
-          <Input label="Username" autoComplete="username" value={form.username} onChange={set("username")} error={errors.username} hint="You'll use this to sign in." />
+          <Input label="Username" icon="user" autoComplete="username" value={form.username} onChange={set("username")} error={errors.username} hint="You'll use this to sign in." />
           {kind === "buyer" && (
-            <Input label="Shipping address" autoComplete="street-address" value={form.shipping_address} onChange={set("shipping_address")} error={errors.shipping_address} />
+            <Input label="Shipping address" icon="home" autoComplete="street-address" value={form.shipping_address} onChange={set("shipping_address")} error={errors.shipping_address} />
           )}
-          <Input label="Password" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} error={errors.password} hint="At least 8 characters." />
-          <Input label="Confirm password" type="password" autoComplete="new-password" value={form.confirm} onChange={set("confirm")} error={errors.confirm} />
+          <Input label="Password" icon="lock" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} error={errors.password} hint="At least 8 characters." />
+          <Input label="Confirm password" icon="lock" type="password" autoComplete="new-password" value={form.confirm} onChange={set("confirm")} error={errors.confirm} />
           <InlineError message={apiError} />
-          <Button type="submit" className="auth-submit w-full !rounded-[5px]" loading={busy}>
+          <Button type="submit" className="auth-submit w-full !rounded-lg" loading={busy}>
             Create {kind} account
           </Button>
         </form>

@@ -1,3 +1,4 @@
+import { CurrencyProvider } from "./context/CurrencyContext";
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { AuthLayout } from "./components/layout/AuthLayout";
@@ -5,6 +6,7 @@ import { DashboardLayout, type NavItem } from "./components/layout/DashboardLayo
 import { PublicLayout } from "./components/layout/PublicLayout";
 import { useAuth } from "./context/AuthContext";
 import { OnboardingProvider } from "./context/OnboardingContext";
+import SellerOnboarding from "./pages/seller/Onboarding";
 import Onboarding from "./pages/buyer/Onboarding";
 import { RequireAuth } from "./routes/RequireAuth";
 import { homeFor } from "./lib/routes";
@@ -49,9 +51,7 @@ const buyerNav: NavItem[] = [
 const sellerNav: NavItem[] = [
   { to: "/seller", label: "Overview", icon: "layout", end: true },
   { to: "/seller/products", label: "Products", icon: "package" },
-  { to: "/seller/inventory", label: "Inventory", icon: "store" },
-  { to: "/seller/wallet", label: "Wallet", icon: "wallet" },
-  { to: "/seller/profile", label: "Store & profile", icon: "user" },
+  { to: "/seller/profile", label: "Profile", icon: "user" },
 ];
 
 const adminNav: NavItem[] = [
@@ -118,7 +118,7 @@ function GoogleOAuthCallback() {
 
 export default function App() {
   return (
-    <OnboardingProvider><Routes>
+    <OnboardingProvider><CurrencyProvider><Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<Landing />} />
         <Route path="shop" element={<Shop />} />
@@ -155,6 +155,7 @@ export default function App() {
       </Route>
 
       <Route element={<RequireAuth roles={["seller"]} />}>
+        <Route path="seller/onboarding" element={<SellerOnboarding />} />
         <Route path="seller" element={<DashboardLayout variant="seller" nav={sellerNav} />}>
           <Route index element={<SellerOverview />} />
           <Route path="products" element={<SellerProducts />} />
@@ -215,7 +216,7 @@ export default function App() {
           />
         </Route>
       </Route>
-    </Routes></OnboardingProvider>
+    </Routes></CurrencyProvider></OnboardingProvider>
   );
 }
 

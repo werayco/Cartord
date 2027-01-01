@@ -1,3 +1,4 @@
+from decimal import Decimal
 import asyncio
 
 import json
@@ -86,13 +87,11 @@ class KafkaConsumer:
                     continue
 
                 key_bytes = msg.key()
-
                 value_bytes = msg.value()
-
                 event_type = self._event_type(msg)
 
                 try:
-                    value = json.loads(value_bytes.decode("utf-8")) if value_bytes else {}
+                    value = json.loads(value_bytes.decode("utf-8"), parse_float=Decimal) if value_bytes else {}
                 except (UnicodeDecodeError, json.JSONDecodeError) as e:
                     logger.error("Malformed Kafka message at offset %s: %s", msg.offset(), e)
                     await loop.run_in_executor(
@@ -149,9 +148,6 @@ class KafkaConsumer:
                         self.consumer.seek(TopicPartition(msg.topic(), msg.partition(), msg.offset()))
                         await asyncio.sleep(5)
                 except Exception:
-                    # Do not acknowledge transient database/service failures.
-                    # The message remains durable in Kafka and will be retried
-                    # after the consumer restarts or the process recovers.
                     logger.exception(
                         "Transient failure processing %s at offset %s; leaving it uncommitted",
                         event_type,
