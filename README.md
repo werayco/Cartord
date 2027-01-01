@@ -19,6 +19,7 @@
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?style=flat-square&logo=kubernetes&logoColor=white)
 ![JWT](https://img.shields.io/badge/JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)
+![Argo CD](https://img.shields.io/badge/Argo_CD-EF7B4D?style=flat-square&logo=argo&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white)
 ![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white)
 ![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-000000?style=flat-square&logo=opentelemetry&logoColor=white)
@@ -40,7 +41,7 @@
 
 # Cartord: Event-Driven Ordering Platform
 
-An event-driven e-commerce ordering platform demonstrating resilient microservices, an AI shopping assistant, OTP-verified wallet transfers, and full observability on Docker Compose or Kubernetes.
+An event-driven e-commerce ordering platform demonstrating resilient microservices, an AI shopping assistant, OTP-verified wallet transfers, and full observability. Local development runs on Docker Compose; production runs on Amazon EKS with Argo CD for GitOps deployment.
 
 ## Microservices
 
@@ -62,7 +63,7 @@ An event-driven e-commerce ordering platform demonstrating resilient microservic
 - **Resilience:** Idempotency keys, circuit breakers (Order -> Inventory), exponential backoff retries, and Dead Letter Queues.
 - **Storage:** **PostgreSQL** (`pgvector`) per service, **Redis** (idempotency, caching, short-lived state), **Elasticsearch** (search index), and **MinIO** (S3-compatible product images).
 - **Observability:** **OpenTelemetry** -> **Jaeger** traces, **Prometheus + Grafana** metrics, **GlitchTip** error tracking.
-- **Deployment:** Docker Compose (local dev) and Kubernetes Helm charts (`k8s/`).
+- **Deployment:** Docker Compose (local dev), Amazon EKS, and Kubernetes Helm charts (`k8s/`). **GitHub Actions** builds and publishes container images; **Argo CD** continuously syncs the production cluster from Git.
 
 ---
 
@@ -394,6 +395,39 @@ Rate limits: 5 attempts per enrollment, 5 attempts per account per 5 minutes on 
 
 # Running on Kubernetes
 
+## Production GitOps with Argo CD
+
+Cartord uses **Argo CD for GitOps on Amazon EKS**. The [Argo CD Application](k8s/utils/cartord-application.yaml) watches `main`, renders the Helm chart in `k8s/` with `value-prod.yaml`, and deploys the `cartord` release into the `cartord` namespace.
+
+The deployment flow is:
+
+1. A push to `main` triggers the [GitHub Actions workflow](.github/workflows/workflows.yaml), which runs Semgrep, builds and publishes images to Docker Hub with commit-SHA tags, and runs Trivy scans.
+2. After the image jobs succeed, the workflow commits the eight application image tags to `k8s/value-prod.yaml` on `main`.
+3. Argo CD detects the Git change and automatically syncs the Helm resources to EKS. Kubernetes rolls out the updated images.
+
+```mermaid
+flowchart LR
+    Code[Push to main] --> CI[GitHub Actions]
+    CI --> Images[Docker Hub: commit-SHA images]
+    CI --> Values[Commit production image tags to main]
+    Values --> Argo[Argo CD: render and sync Helm chart]
+    Argo --> EKS[Amazon EKS]
+    Images -->|Pull images| EKS
+```
+
+Automated sync uses `selfHeal: true` to correct drift in managed resources. `prune: false` keeps resources from being automatically deleted when they are removed from Git. Production configuration changes belong in Git so Argo CD can reconcile them.
+
+AWS Secrets Manager supplies `cartord/prod/app`; External Secrets Operator syncs it into the Kubernetes `cartord-secrets` Secret. Database migrations and the seed/topic and Debezium registration jobs are separate operational steps, not automatic Argo CD sync hooks.
+
+Check deployment status with:
+
+```powershell
+kubectl get application cartord -n argocd
+kubectl get pods -n cartord
+```
+
+See the [EKS and Argo CD setup runbook](shared/docs/eks/cluster_setup.md) for bootstrap and operations. The steps below describe a manual Helm installation, including local development setup.
+
 ## 1. Install the umbrella chart
 
 Run these commands from the repository root with your intended Kubernetes context selected:
@@ -411,7 +445,7 @@ The umbrella chart and individual service charts are published by `.github/workf
 
 ## 2. Create the application secret
 
-**After installing the release, create `cartord-secrets` before running the initialization jobs.** Populate your local `shared/compose_files/.env.k8s` with the database credentials, connection URLs, and other application settings for the target cluster, then run:
+For a local or manually managed cluster, **create `cartord-secrets` before running the initialization jobs.** Production EKS uses the External Secrets Operator flow described above. For manual secret creation, populate your local `shared/compose_files/.env.k8s` with the database credentials, connection URLs, and other application settings for the target cluster, then run:
 
 ```powershell
 kubectl create secret generic cartord-secrets -n cartord --from-env-file=shared/compose_files/.env.k8s --dry-run=client -o yaml | kubectl apply -f -
