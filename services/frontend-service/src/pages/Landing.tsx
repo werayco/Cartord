@@ -33,7 +33,7 @@ export default function Landing() {
       {navigation}
       <div className="mx-auto max-w-7xl px-4 sm:px-8 lg:px-10">
         <section className="home-atmosphere landing-entrance pb-8 pt-8 text-center sm:pb-12 sm:pt-12">
-          <h1 className="mx-auto max-w-4xl text-balance text-[2.65rem] font-semibold leading-[1.04] tracking-[-0.03em] sm:text-6xl lg:text-7xl">
+          <h1 className="mx-auto max-w-4xl text-balance text-[2.65rem] font-semibold leading-[1.04] tracking-[-0.05em] sm:text-6xl lg:text-7xl">
             Find pieces that <span className="home-headline-accent">fit the way you live</span>
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-pretty text-sm leading-relaxed landing-muted sm:text-base">
@@ -109,12 +109,12 @@ export default function Landing() {
           </div>
         </section>
 
-        <section aria-labelledby="assistant-heading" className="relative isolate mb-10 overflow-hidden rounded-3xl bg-slate-900 px-6 py-14 text-white sm:mb-16 sm:px-12 sm:py-20">
+        <section aria-labelledby="assistant-heading" className="relative isolate mb-10 overflow-hidden rounded-3xl bg-fixed-ink px-6 py-14 text-white sm:mb-16 sm:px-12 sm:py-20">
           <img src="/cartord-editorial-living.jpg" alt="" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover object-[50%_72%]" />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-slate-950/95 via-slate-950/65 to-slate-950/25" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-neutral-950/95 via-neutral-950/65 to-neutral-950/25" />
           <h2 id="assistant-heading" className="max-w-md text-balance text-3xl font-semibold tracking-tight sm:text-5xl">Find the right piece with a little help.</h2>
           <div className="mt-6 flex flex-wrap gap-2 text-sm font-semibold">
-            <Link to="/chat" className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-slate-950 hover:bg-blue-100"><Icon name="chat" size={16} /> Ask the assistant</Link>
+            <Link to="/chat" className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-fixed-ink hover:bg-neutral-200"><Icon name="chat" size={16} /> Ask the assistant</Link>
             <Link to="/signup?role=seller" className="inline-flex items-center gap-2 rounded-full border border-white/60 px-4 py-2.5 text-white hover:bg-white/15">Start selling <Icon name="arrow" size={15} /></Link>
           </div>
         </section>

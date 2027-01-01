@@ -761,11 +761,11 @@ html.route-leaving::after {
 }
 
 .home-atmosphere { position:relative; isolation:isolate; }
-.home-atmosphere::before { content:""; position:absolute; z-index:-1; inset:-70px 0 -30px; background:radial-gradient(ellipse at 50% 55%,rgba(16,185,129,.08),transparent 68%); pointer-events:none; }
+.home-atmosphere::before { content:""; position:absolute; z-index:-1; inset:-70px 0 -30px; background:radial-gradient(ellipse at 50% 55%,rgba(16,185,129,.04),transparent 68%); pointer-events:none; }
 .home-atmosphere::after { content:""; position:absolute; z-index:-1; inset:0; background-image:radial-gradient(currentColor 1px,transparent 1px); background-size:18px 18px; opacity:.03; mask-image:radial-gradient(ellipse,#000,transparent 75%); pointer-events:none; }
 .home-headline-accent { color:#087f68; background:linear-gradient(110deg,#115e59,#059669); background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
 :root[data-theme="dark"] .home-headline-accent { background-image:linear-gradient(110deg,#6ee7b7,#2dd4bf); }
-:root[data-theme="dark"] .home-atmosphere::before { background:radial-gradient(ellipse at 50% 55%,rgba(16,185,129,.12),transparent 68%); }
+:root[data-theme="dark"] .home-atmosphere::before { background:radial-gradient(ellipse at 50% 55%,rgba(16,185,129,.06),transparent 68%); }
 .home-living-search { transition:box-shadow .25s,border-color .25s; }
 .home-living-search:focus-within { border-color:#10b981; box-shadow:0 0 0 4px rgba(16,185,129,.15); }
 .home-ai-link { color:#059669; font-size:20px; transition:background .2s; }.home-ai-link:hover { background:#10b98115; }
@@ -785,8 +785,39 @@ html.route-leaving::after {
 @media(prefers-reduced-motion:reduce) { .home-hotspot-dot::after { animation:none; }.home-living-photo > img,.home-category .editorial-category-image,.home-category svg,.home-quick-chip { transition:none; transform:none!important; } }
 @media(max-width:480px) { .home-hotspot-card { width:145px; padding:10px; }.home-collection { font-size:9px; }.home-photo-shop { font-size:10px; } }
 
-.landing-theme:has(.home-atmosphere) { background-color: #f8fafc; }
-:root[data-theme="dark"] .landing-theme:has(.home-atmosphere) { background-color: #202020; }
+.landing-theme.home-page {
+  --landing-text: #202020;
+  --landing-muted: #525252;
+  --landing-secondary: #202020;
+  --landing-preview-yellow: #303030;
+  background-color: #fafafa;
+  background-image: radial-gradient(ellipse at 12% 18%, rgb(115 115 115 / 0.12), transparent 45%), radial-gradient(ellipse at 88% 72%, rgb(163 163 163 / 0.18), transparent 48%);
+}
+:root[data-theme="dark"] .landing-theme.home-page {
+  --landing-text: #f5f5f5;
+  --landing-muted: #bdbdbd;
+  --landing-secondary: #fff;
+  --landing-secondary-text: #202020;
+  background-color: #202020;
+  background-image: radial-gradient(ellipse at 12% 18%, rgb(115 115 115 / 0.22), transparent 45%), radial-gradient(ellipse at 88% 72%, rgb(64 64 64 / 0.2), transparent 48%);
+}
+.home-page .landing-footer-panel { background: #202020; }
+.home-page details[open] .landing-faq-icon { background: #202020; color: #fff; }
+.home-page .landing-footer-panel a.bg-white { color: #202020; }
+.home-page .landing-footer-panel a.bg-white:hover { background: #e5e5e5; }
+.home-page .home-hotspot-card { color: #202020; }
+.home-page .home-hotspot-card small { color: #737373; }
+.home-page .home-hotspot-card a { border-top-color: #a3a3a330; }
+.home-page .home-category > div:last-child { border-top-color: #a3a3a325; }
+.home-page .home-navbar.is-scrolled { border-bottom-color: #a3a3a330; }
+:root:not([data-theme="dark"]) .home-page :is(.landing-yellow, details[open] .landing-faq-icon, .assistant-shortcut) { background: #202020; color: #fff; }
+:root:not([data-theme="dark"]) .home-page :is(.landing-yellow, .assistant-shortcut):hover { background: #303030; }
+:root[data-theme="dark"] .home-page :is(.landing-secondary, .landing-yellow, .assistant-shortcut) { color: #202020; }
+:root[data-theme="dark"] .home-page .landing-footer-panel,
+:root[data-theme="dark"] .home-page .landing-footer-panel :is(.text-white, .text-white\/70) { color: #f5f5f5; }
+:root[data-theme="dark"] .home-page :is(.landing-secondary, .landing-yellow, .assistant-shortcut):hover { background-color: #e5e5e5; }
+:root[data-theme="dark"] .home-page .home-hotspot-card { color: #f5f5f5; border-color: #a3a3a345; }
+:root[data-theme="dark"] .home-page .home-hotspot-card small { color: #bdbdbd; }
 
 .chat-reference .chat-reference-main { background-image:radial-gradient(ellipse at 50% 45%,#10b98112,transparent 65%),radial-gradient(ellipse at 80% 10%,#14b8a60a,transparent 50%); }
 :root[data-theme="dark"] .chat-reference .chat-reference-main { background-image:radial-gradient(ellipse at 50% 45%,#10b98117,transparent 65%),radial-gradient(ellipse at 80% 10%,#14b8a60c,transparent 50%); }

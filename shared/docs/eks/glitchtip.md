@@ -1,6 +1,6 @@
 # Production GlitchTip
 
-GlitchTip runs at `https://errors.devrayco.name.ng` through the shared EKS ALB and its ACM wildcard certificate. Cloudflare must have a DNS-only CNAME named `errors` pointing to the same ALB as the application domains.
+GlitchTip runs at `https://errors.devrayco.name.ng` through the shared EKS ALB and its ACM wildcard certificate. Cloudflare has a DNS-only CNAME named `errors` pointing to the same ALB as the application domains.
 
 The existing GlitchTip Helm dependency is pinned to chart 9.0.1, with image 6.2.3 explicitly selected in `k8s/value-prod.yaml`. The single web replica includes its background worker and runs on the monitoring node. It uses the existing PostgreSQL instance's dedicated `glitchtip` database, owned by `glitchtip_app`, and Redis logical database 2. This shares the cluster's database and Redis availability; it is not a separate highly available installation.
 

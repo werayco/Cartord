@@ -42,7 +42,7 @@ const spots = [
 export function LivingRoom() {
   const [active, setActive] = useState<string | null>(null);
   const catalogue = useAsync((signal) => searchApi.all(signal), []);
-  return <div className="home-living-photo group relative isolate min-h-[19rem] overflow-hidden rounded-3xl bg-slate-700 sm:min-h-[25rem]" onKeyDown={(event) => { if (event.key === "Escape") { setActive(null); (event.target as HTMLElement).blur(); } }}>
+  return <div className="home-living-photo group relative isolate min-h-[19rem] overflow-hidden rounded-3xl bg-neutral-700 sm:min-h-[25rem]" onKeyDown={(event) => { if (event.key === "Escape") { setActive(null); (event.target as HTMLElement).blur(); } }}>
     <img src="/cartord-editorial-living.jpg" alt="Slate-blue sofa and oak furniture in a sunlit living room" fetchPriority="high" className="absolute inset-0 -z-10 h-full w-full object-cover object-[50%_62%]" />
     {spots.map((spot) => {
       const product = catalogue.data?.find((item) => spot.match.test(item.name) && item.available_quantity > 0);

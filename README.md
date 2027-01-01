@@ -61,9 +61,21 @@ An event-driven e-commerce ordering platform demonstrating resilient microservic
 - **Communication:** Sync HTTP (protected by circuit breakers and Tenacity retries) for immediate operations like stock reservation; async **Kafka** topics (`order`, `inventory`, `payment`, `auth`, `chat`, plus `.dlq` per domain) for domain events.
 - **Outbox + CDC:** Services write DB changes and outbox rows atomically; **Debezium** tails Postgres WAL and publishes events to Kafka.
 - **Resilience:** Idempotency keys, circuit breakers (Order -> Inventory), exponential backoff retries, and Dead Letter Queues.
-- **Storage:** **PostgreSQL** (`pgvector`) per service, **Redis** (idempotency, caching, short-lived state), **Elasticsearch** (search index), and **MinIO** (S3-compatible product images).
+- **Storage:** Separate logical service databases in one **PostgreSQL** instance (`pgvector` for AI retrieval), **Redis** (idempotency, caching, short-lived state), **Elasticsearch** (search index), and product images in **MinIO** locally or **Amazon S3** on EKS.
 - **Observability:** **OpenTelemetry** -> **Jaeger** traces, **Prometheus + Grafana** metrics, **GlitchTip** error tracking.
 - **Deployment:** Docker Compose (local dev), Amazon EKS, and Kubernetes Helm charts (`k8s/`). **GitHub Actions** builds and publishes container images; **Argo CD** continuously syncs the production cluster from Git.
+
+## Observability
+
+The observability stack runs in production across all seven backend services. OpenTelemetry sends traces through the Collector to Jaeger. Prometheus scrapes each service's `/api/v1/metrics` endpoint, and Grafana displays the metrics alongside a link to search Jaeger traces. GlitchTip is enabled in production and configured for error reporting across all seven backend services.
+
+The [Cartord dashboard](https://grafana.devrayco.name.ng/d/advgrst/cartord) has 11 panels covering request rates, HTTP 5xx errors, latency, process memory, scrape reachability, and trace navigation, with a service filter. The process-memory panels use `process_resident_memory_bytes` from the Python Prometheus client's process collector, not cAdvisor or Kubernetes Metrics Server. Scrape reachability does not prove that an entire business workflow is healthy.
+
+The dashboard definition lives in [`k8s/dashboards/cartord.json`](k8s/dashboards/cartord.json). On Kubernetes, Helm packages it into a ConfigMap and mounts it into Grafana. Docker Compose mounts the same dashboard directory read-only and provisions data sources using local service addresses. Grafana checks the dashboard directory every 30 seconds. UI edits are allowed, but later changes to the provisioned JSON can overwrite them; save intended changes back into Git.
+
+On EKS, Prometheus and Grafana use persistent storage. Jaeger remains in memory, capped at 2,000 traces: older traces are evicted, and all remaining traces disappear on restart. Local Grafana uses the `grafana_data` Docker volume; local Prometheus currently has no persistent data volume.
+
+Production error tracking is available at [GlitchTip](https://errors.devrayco.name.ng). Public and social registration are disabled, and email alerts are not configured. See the [Grafana runbook](shared/docs/eks/grafana.md) and [GlitchTip runbook](shared/docs/eks/glitchtip.md) for configuration and operations.
 
 ---
 
@@ -361,6 +373,14 @@ flowchart LR
 | GlitchTip | `http://localhost:8080`  |
 | Mailpit   | `http://localhost:8025`  |
 
+Open the local [Cartord dashboard](http://localhost:3000/d/advgrst/cartord) after signing in to Grafana. Its dashboard and provisioning mounts are defined in [`shared/compose_files/docker-compose.yml`](shared/compose_files/docker-compose.yml), with provisioning files under [`shared/bind_volumes/grafana/provisioning/`](shared/bind_volumes/grafana/provisioning/). Changes to Compose mounts require recreating Grafana; restarting an existing container does not apply new mounts. When upgrading an older container without a data volume, back up and migrate `/var/lib/grafana` before recreating it to preserve its login and settings.
+
+### Optional Groq API key
+
+When a signed-in buyer opens chat, the frontend asks Auth whether a Groq API key is configured. If no key is saved, a dismissible prompt offers **Save API key** or **Continue without a key**, explaining that responses or features may be limited without one. A successful save displays an acknowledgement. Keys can also be added, replaced, or removed in the buyer profile.
+
+Auth encrypts saved keys; the status endpoint returns only the provider and configured status, never the saved key. The frontend does not store the entered key in browser storage. A failed status request does not count as confirmation that a key is missing.
+
 ### AI Service Evaluations
 
 With the stack running, run opt-in intent and embedding evaluations:
@@ -417,7 +437,7 @@ flowchart LR
 
 Automated sync uses `selfHeal: true` to correct drift in managed resources. `prune: false` keeps resources from being automatically deleted when they are removed from Git. Production configuration changes belong in Git so Argo CD can reconcile them.
 
-AWS Secrets Manager supplies `cartord/prod/app`; External Secrets Operator syncs it into the Kubernetes `cartord-secrets` Secret. Database migrations and the seed/topic and Debezium registration jobs are separate operational steps, not automatic Argo CD sync hooks.
+AWS Secrets Manager supplies `cartord/prod/app`; External Secrets Operator syncs it into the Kubernetes `cartord-secrets` Secret. Application database migrations and the seed/topic and Debezium registration jobs are separate operational steps, not automatic Argo CD sync hooks. GlitchTip has a separate `cartord/prod/glitchtip` secret and a versioned migration/bootstrap Job applied before its web deployment through Argo CD sync waves.
 
 Check deployment status with:
 
@@ -440,6 +460,8 @@ helm upgrade --install cartord cartord/cartord-k8s -n cartord --create-namespace
 ```
 
 For production on EKS, replace `./k8s/values-dev.yaml` with `./k8s/value-prod.yaml`. Development enables local MinIO; production uses the configured S3 bucket. Helm automatically loads the chart's bundled `values.yaml` defaults.
+
+Development and production Kubernetes deployments share the same Helm templates, with environment-specific image tags, ingress, storage, and monitoring placement. Docker Compose provides a separate local setup and does not render those Helm templates. For the existing Argo CD-managed production installation, update Git rather than running a competing manual Helm upgrade.
 
 The umbrella chart and individual service charts are published by `.github/workflows/release-charts.yaml`. Bump the relevant chart's `version` in `Chart.yaml` to publish changes as a new release.
 

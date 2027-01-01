@@ -64,7 +64,7 @@ function Navbar() {
           {status === "authed" ? null : themed ? (
             <>
               {!isHome && <Link to="/signup" className="rounded-full landing-yellow px-3 py-2 text-sm font-semibold transition-colors sm:px-4">Sign up</Link>}
-              <Link onClick={beginRouteTransition} to="/signin" className={isHome ? "landing-secondary hidden items-center gap-1.5 rounded-lg border landing-border px-2.5 py-2 text-xs font-semibold sm:inline-flex sm:px-4 sm:text-sm" : "landing-secondary hidden rounded-full px-5 py-2 text-sm font-semibold transition-colors sm:inline-flex"}>Sign in {isHome && <Icon name="arrow" size={13} className="-rotate-45" />}</Link>
+              <Link onClick={beginRouteTransition} to="/signin" className={isHome ? "landing-secondary order-1 inline-flex items-center gap-1.5 rounded-lg border landing-border px-2.5 py-2 text-xs font-semibold sm:px-4 sm:text-sm lg:order-none" : "landing-secondary hidden rounded-full px-5 py-2 text-sm font-semibold transition-colors sm:inline-flex"}>Sign in {isHome && <Icon name="arrow" size={13} className="-rotate-45" />}</Link>
             </>
           ) : (
             <>
@@ -74,7 +74,7 @@ function Navbar() {
           )}
           <ThemeToggle />
           <button
-            className={`rounded-full p-2 ${themed ? "landing-hover" : "hover:bg-white/10"} ${status === "authed" ? "" : isHome ? "xl:hidden" : "lg:hidden"}`}
+            className={`rounded-full p-2 ${themed ? "landing-hover" : "hover:bg-white/10"} ${status === "authed" ? "" : isHome ? "hidden" : "lg:hidden"}`}
             onClick={() => setOpen((o) => !o)}
             aria-label="Account menu"
             aria-expanded={open}
@@ -221,7 +221,7 @@ export function PublicLayout() {
   const themed = isHome || pathname === "/shop" || pathname.startsWith("/product/");
 
   return (
-    <div className={`flex min-h-screen flex-col ${isHome ? "landing-theme" : themed ? "landing-theme catalogue-theme fluid-backdrop" : "fluid-backdrop"}`}>
+    <div className={`flex min-h-screen flex-col ${isHome ? "landing-theme home-page" : themed ? "landing-theme catalogue-theme fluid-backdrop" : "fluid-backdrop"}`}>
       {!isHome && <Navbar />}
       <main className="flex-1">
         <RouteContent><Outlet context={isHome ? <Navbar /> : undefined} /></RouteContent>

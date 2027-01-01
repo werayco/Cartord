@@ -55,6 +55,7 @@ export function DashboardLayout({ variant, nav }: { variant: Variant; nav: NavIt
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-2">
           <Logo to={`/${variant}`} />
+          <button type="button" onClick={() => setOpen(false)} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/70 hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:hidden" aria-label="Close menu"><Icon name="x" size={20} /></button>
           <button type="button" onClick={() => setCollapsed(true)} className="hidden rounded-full p-2 text-ink/60 hover:bg-ink/10 lg:inline-flex" aria-label="Collapse sidebar" aria-controls="dashboard-sidebar" aria-expanded={true}><Icon name="panelLeft" size={20} /></button>
           {variant === "admin" && (
             <span className="mt-3 inline-block rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-bold text-white">

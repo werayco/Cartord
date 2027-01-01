@@ -212,12 +212,18 @@ services:
   grafana:
     image: grafana/grafana:latest
     container_name: cartord-gf
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ../../k8s/dashboards:/var/lib/grafana/dashboards/cartord:ro
+      - ../bind_volumes/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ../bind_volumes/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
     ports:
       - "3000:3000" # web ui
     env_file:
       - ./.env
     depends_on:
       - prometheus
+      - jaeger
     networks:
       - mynet
 
@@ -246,6 +252,7 @@ services:
       - mynet
 
 volumes:
+  grafana_data:
   db_data:
   esdata:
   kafka_data:
