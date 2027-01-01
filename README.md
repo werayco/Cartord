@@ -68,55 +68,53 @@ An event-driven e-commerce ordering platform demonstrating resilient microservic
 
 # System Design
 
-Excalidraw overview: [view diagram](https://excalidraw.com/#json=VO1WdblZfp9knItQtbI-Q,IRz6M5c0A1t55nCuJuPqeA).
+Excalidraw overview: [view diagram](https://excalidraw.com/#json=SoocE1zfvD4vIlply1EJG,KMJ0V-AKUaF9Fqya4wGyPQ).
 
 ## Ordering Request Cycle
+
+The diagrams below redraw the four request cycles in the [source drawing](shared/images/hld.png). Arrows show request or event delivery; Kafka consumers poll the topics. Database/outbox writes are atomic within each service.
 
 Cart checkout creates one order ID for all items. See [cart checkout and migration notes](shared/docs/setups/cart-checkout.md) for the item format, retrieval endpoint, and deployment steps.
 
 ```mermaid
-flowchart LR
-    Buyer([Buyer])
-    OrderSvc[Order Service]
-    InvSvc[Inventory Service]
-    OrderDLQ[(Order DLQ)]
-    CDC1{{CDC}}
-    OrderTopic[[Order Topic]]
-    PaySvc[Payment Service]
-    PayDLQ[(Payment DLQ Topic)]
-    CDC2{{CDC}}
-    PayTopic[[Payment Topic]]
-    NotifSvc[Notification Service]
-    NotifDLQ[(Notification DLQ Topic)]
-
-    Buyer -->|"(1) Place Order<br/>idempotency-key"| OrderSvc
-    OrderSvc -->|response| Buyer
-
-    OrderSvc -.->|"(2) reserve_item"| InvSvc
-    OrderSvc -.-> InvSvc
-    OrderSvc -.-> OrderDLQ
-
-    OrderSvc -.->|"(3) order.created"| CDC1
-    CDC1 -.->|"(4) order.created"| OrderTopic
-    OrderTopic -->|"(5) order.created"| PaySvc
-    PaySvc --> PayDLQ
-
-    PaySvc -->|"(6) payment.succeeded / payment.failed"| CDC2
-    CDC2 -.->|"(7) payment.succeeded / payment.failed"| PayTopic
-
-    OrderSvc -.->|"(9) consumes payment.succeeded / payment.failed"| PayTopic
-    NotifSvc -.->|"(8) consumes payment.succeeded / payment.failed"| PayTopic
-    NotifSvc -.-> NotifDLQ
-
-    classDef service fill:#3a3a3a,stroke:#888,color:#fff;
-    classDef topic fill:#0f3d24,stroke:#2e8b57,color:#fff;
-    classDef dlq fill:#0f3a3f,stroke:#2aa4a4,color:#fff;
-    classDef cdc fill:#6b2b2b,stroke:#c05050,color:#fff;
-    class OrderSvc,InvSvc,PaySvc,NotifSvc service;
-    class OrderTopic,PayTopic topic;
-    class OrderDLQ,PayDLQ,NotifDLQ dlq;
-    class CDC1,CDC2 cdc;
+flowchart TB
+    Buyer([Buyer]) -->|"1. Place cart order with idempotency key"| Order[Order Service]
+    Order -->|"2. Reserve stock over HTTP"| Inventory[Inventory Service]
+    Inventory -->|"Prices, sellers and reservation result"| Order
+    Order -->|"3. Save pending order and event atomically"| OrderDB[(Order database and outbox)]
+    Order -->|"Accepted order and payment references"| Buyer
+    OrderDB --> OrderCDC{{Debezium CDC}}
+    OrderCDC --> OrderTopic[[order topic]]
+    OrderTopic -->|"4. order.created"| Payment[Payment Service]
+    Payment -->|"5. Wallet changes, payment and result event"| PaymentDB[(Payment database and outbox)]
+    PaymentDB --> PaymentCDC{{Debezium CDC}}
+    PaymentCDC --> PaymentTopic[[payment topic]]
+    PaymentTopic -->|"6. payment.succeeded or payment.failed"| Order
+    PaymentTopic -->|"Independent consumer group"| Notify[Notification Service]
+    Notify -->|"Payment outcome email"| Buyer
+    Order -->|"7. Final order status, pending operation and request"| OrderDB
+    OrderTopic -->|"8. inventory.finalization.requested: commit or release"| Inventory
+    Inventory -->|"9. Stock, receipt and result in one transaction"| InventoryDB[(Inventory database and outbox)]
+    InventoryDB --> InventoryCDC{{Debezium CDC}}
+    InventoryCDC --> InventoryTopic[[inventory topic]]
+    InventoryTopic -->|"10. inventory.finalization.result"| Order
+    Order -->|"Record completed or needs_review"| OrderDB
+    Retry[Reconciler: every 30 seconds] -->|"Republish overdue operations with the same operation ID"| OrderDB
+    Payment -.->|"Failed order-event handling"| OrderDLQ[[order.dlq]]
+    Notify -.->|"Failed notification handling"| PaymentDLQ[[payment.dlq]]
+    classDef service fill:#303030,stroke:#888,color:#fff;
+    classDef topic fill:#d3f9e8,stroke:#087f5b,color:#12372a;
+    classDef store fill:#d0ebff,stroke:#1971c2,color:#183153;
+    classDef cdc fill:#ffe3e3,stroke:#c92a2a,color:#5c2020;
+    classDef failure fill:#fff3bf,stroke:#a66f00,color:#513c00;
+    class Order,Inventory,Payment,Notify service;
+    class OrderTopic,PaymentTopic,InventoryTopic topic;
+    class OrderDB,PaymentDB,InventoryDB store;
+    class OrderCDC,PaymentCDC,InventoryCDC cdc;
+    class Retry,OrderDLQ,PaymentDLQ failure;
 ```
+
+Order and Inventory retain failed finalization messages for retry rather than sending them to an Order DLQ. A confirmed order can still have pending inventory finalization.
 
 ## Inventory release and stock finalization through the outbox
 
@@ -160,105 +158,127 @@ Initial stock reservation and cleanup when initial order placement fails still u
 See [inventory finalization, reconciliation, and rollout](shared/docs/inventory-finalization.md) for transaction boundaries, migrations, recovery commands, and remaining initial-reservation limitations.
 
 ```mermaid
-flowchart LR
-    Payment[Payment outcome] --> Order[Order transaction]
-    Order --> Pending[(Order status + operation + outbox)]
-    Pending --> CDC1[Debezium]
-    CDC1 --> Commands[order topic: inventory.finalization.requested]
-    Commands --> Inventory[Inventory transaction]
-    Inventory --> Receipt[(Stock + receipt + result outbox)]
-    Receipt --> CDC2[Debezium]
-    CDC2 --> Results[inventory topic: inventory.finalization.result]
-    Results --> Ack[Order records inventory completion]
-    Retry[Reconciler retries unanswered operations] --> Pending
+sequenceDiagram
+    participant P as Payment topic
+    participant O as Order Service
+    participant OD as Order DB and outbox
+    participant C as Debezium and Kafka
+    participant I as Inventory Service
+    participant ID as Inventory DB and outbox
+    P->>O: payment.succeeded or payment.failed
+    O->>OD: Transaction: status, pending operation, request event
+    OD-->>O: Commit
+    O->>P: Commit handled Kafka offset
+    OD-->>C: inventory.finalization.requested
+    C->>I: Same operation ID, commit or release, cart items
+    I->>ID: Lock receipt and stock; validate all items
+    alt Valid pending operation
+        I->>ID: Apply stock changes, completed receipt, update and result events
+    else Stock or reservation inconsistency
+        I->>ID: needs_review receipt and result; no stock changes
+    else Matching duplicate
+        I->>ID: Re-emit saved result; no stock changes
+    end
+    ID-->>I: Commit transaction
+    I->>C: Commit handled Kafka offset
+    ID-->>C: inventory.finalization.result
+    C->>O: completed or needs_review
+    O->>OD: Record matching operation result
+    loop Pending operation is overdue
+        O->>OD: Reconciler writes request with same operation ID
+        OD-->>C: Republish request with capped backoff
+    end
 ```
 
 ## Inventory Request Cycle
 
 ```mermaid
 flowchart LR
-    Admin([Admin / Seller])
-    InvSvc[Inventory Service]
-    CDC{{CDC}}
-    InvTopic[[Inventory Topic]]
-    SearchSvc["Search Service<br/>(Elastic Search)"]
-    InvDLQ[(Inventory DLQ Topic)]
-
-    Admin -->|"request"| InvSvc
-    InvSvc -->|"(1) inventory data / response"| Admin
-
-    InvSvc -.->|"(3) inventory events"| CDC
-    CDC -.->|"(4) inventory events"| InvTopic
-    InvTopic -->|"(5) inventory events"| SearchSvc
-    SearchSvc --> InvDLQ
-
-    classDef service fill:#3a3a3a,stroke:#888,color:#fff;
-    classDef topic fill:#0f3d24,stroke:#2e8b57,color:#fff;
-    classDef dlq fill:#0f3a3f,stroke:#2aa4a4,color:#fff;
-    classDef cdc fill:#6b2b2b,stroke:#c05050,color:#fff;
-    class InvSvc,SearchSvc service;
-    class InvTopic topic;
-    class InvDLQ dlq;
+    Seller([Admin or verified seller]) -->|"1. Create, update or delete own listing"| Inventory[Inventory Service]
+    Inventory -->|"2. Product changes and event in one transaction"| DB[(Inventory database and outbox)]
+    Inventory -->|"Response after database commit"| Seller
+    DB --> CDC{{Debezium CDC}}
+    CDC -->|"3. inventory.created / updated / deleted"| Topic[[inventory topic]]
+    Topic -->|"4. Consume catalogue events"| Search[Search Service]
+    Search -->|"Index, update or remove document"| ES[(Elasticsearch)]
+    Search -.->|"Failed event handling"| DLQ[[inventory.dlq]]
+    classDef service fill:#303030,stroke:#888,color:#fff;
+    classDef topic fill:#d3f9e8,stroke:#087f5b,color:#12372a;
+    classDef store fill:#d0ebff,stroke:#1971c2,color:#183153;
+    classDef cdc fill:#ffe3e3,stroke:#c92a2a,color:#5c2020;
+    class Inventory,Search service;
+    class Topic,DLQ topic;
+    class DB,ES store;
     class CDC cdc;
 ```
 
 ## Authentication Request Cycle
 
 ```mermaid
-flowchart LR
-    User([Buyer / Seller])
-    AuthSvc[Auth Service]
-    CDC{{CDC}}
-    AuthTopic[[Auth Topic]]
-    PaySvc[Payment Service]
-    AuthDLQ[(Auth DLQ Topic)]
-
-    User -->|"request"| AuthSvc
-    AuthSvc -->|"(1) response"| User
-
-    AuthSvc -.->|"(3) auth events"| CDC
-    CDC -.->|"(4) user.registered"| AuthTopic
-    AuthTopic -->|"(5) user.registered"| PaySvc
-    PaySvc --> AuthDLQ
-
-    classDef service fill:#3a3a3a,stroke:#888,color:#fff;
-    classDef topic fill:#0f3d24,stroke:#2e8b57,color:#fff;
-    classDef dlq fill:#0f3a3f,stroke:#2aa4a4,color:#fff;
-    classDef cdc fill:#6b2b2b,stroke:#c05050,color:#fff;
-    class AuthSvc,PaySvc service;
-    class AuthTopic topic;
-    class AuthDLQ dlq;
+flowchart TB
+    User([Buyer or seller]) -->|"1. Register, sign in or request account email"| Auth[Auth Service]
+    Auth -->|"2. Validate request and return response"| User
+    Auth -->|"Account changes and event in one transaction"| DB[(Auth database and outbox)]
+    DB --> CDC{{Debezium CDC}}
+    CDC -->|"3. Auth events"| Topic[[auth topic]]
+    Topic -->|"4. buyer.registered / seller.registered"| Payment[Payment Service]
+    Payment -->|"Create matching wallet"| WalletDB[(Payment database)]
+    Topic -->|"5. account.verification.requested / password.reset.requested"| Notify[Notification Service]
+    Notify -->|"6. Verification or password-reset email"| User
+    Payment -.->|"Failed registration-event handling"| AuthDLQ[[auth.dlq]]
+    Notify -.->|"Current notification failure destination"| NotifyDLQ[[payment.dlq]]
+    classDef service fill:#303030,stroke:#888,color:#fff;
+    classDef topic fill:#d3f9e8,stroke:#087f5b,color:#12372a;
+    classDef store fill:#d0ebff,stroke:#1971c2,color:#183153;
+    classDef cdc fill:#ffe3e3,stroke:#c92a2a,color:#5c2020;
+    class Auth,Payment,Notify service;
+    class Topic,AuthDLQ,NotifyDLQ topic;
+    class DB,WalletDB store;
     class CDC cdc;
 ```
 
 ## AI Chat Request Cycle
 
 ```mermaid
-flowchart LR
-    Buyer([Buyer])
-    AISvc[AI Service]
-    CDC{{CDC}}
-    ChatTopic[[Chat Topic]]
-    AIConsumer[AI Consumer]
-    ChatDLQ[(Chat DLQ Topic)]
-
-    Buyer -->|"{#quot;content#quot;: #quot;how are you?#quot;}"| AISvc
-    AISvc -->|"(1) stream responses"| Buyer
-
-    AISvc -.->|"(3) message.created"| CDC
-    CDC -.->|"(4) message.created"| ChatTopic
-    ChatTopic -->|"(5)"| AIConsumer
-    AIConsumer --> ChatDLQ
-    AIConsumer -->|"response"| AISvc
-
-    classDef service fill:#3a3a3a,stroke:#888,color:#fff;
-    classDef topic fill:#0f3d24,stroke:#2e8b57,color:#fff;
-    classDef dlq fill:#0f3a3f,stroke:#2aa4a4,color:#fff;
-    classDef cdc fill:#6b2b2b,stroke:#c05050,color:#fff;
-    class AISvc,AIConsumer service;
-    class ChatTopic topic;
-    class ChatDLQ dlq;
+flowchart TB
+    Buyer([Buyer]) <-->|"1. Messages and streamed replies"| WS[WebSocket endpoint and Redis bridge]
+    WS --> API[AI Service]
+    API -->|"2. Save message and message.created atomically"| DB[(Chat database and outbox)]
+    DB --> CDC{{Debezium CDC}}
+    CDC -->|"3. message.created"| Topic[[chat topic]]
+    Topic -->|"4. Consume message"| Consumer[AI Consumer]
+    Consumer -->|"5. Run or resume conversation"| Agent[Cartord AI Agent / LangGraph]
+    Agent -->|"6. Stream tokens, cards and questions"| Consumer
+    Consumer -->|"7. Publish conversation updates"| Redis[(Redis Pub/Sub channel)]
+    Redis -->|"8. Forward live updates"| WS
+    Consumer -->|"Persist completed reply"| DB
+    Consumer -.->|"Failed message handling"| DLQ[[chat.dlq]]
+    Agent <--> Checkpoints[(PostgreSQL checkpoints)]
+    subgraph Tools[Agent tools]
+        direction TB
+        Search[search_products_by_price]
+        Address[change_delivery_address]
+        Orders[get_order_summary]
+        Balance[get_wallet_balance]
+        Payment[get_payment_status]
+        Transfer[get_transfer_status]
+        History[get_transfer_history]
+        FAQ[get_faq_response]
+        Remember[remember_user_preference]
+        Recall[search_user_memory]
+        Forget[forget_user_memory]
+    end
+    Agent --> Search & Address & Orders & Balance & Payment & Transfer & History & FAQ & Remember & Recall & Forget
+    classDef service fill:#303030,stroke:#888,color:#fff;
+    classDef topic fill:#d3f9e8,stroke:#087f5b,color:#12372a;
+    classDef store fill:#d0ebff,stroke:#1971c2,color:#183153;
+    classDef cdc fill:#ffe3e3,stroke:#c92a2a,color:#5c2020;
+    classDef tool fill:#f3e8ff,stroke:#845ec2,color:#42245e;
+    class WS,API,Consumer,Agent service;
+    class Topic,DLQ topic;
+    class DB,Redis,Checkpoints store;
     class CDC cdc;
+    class Search,Address,Orders,Balance,Payment,Transfer,History,FAQ,Remember,Recall,Forget tool;
 ```
 
 ## Wallet Transfers (Manual & AI-Assisted)
