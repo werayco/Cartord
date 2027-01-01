@@ -1,5 +1,6 @@
 from functools import partial
 from redis.exceptions import RedisError
+from app.core.config import settings
 from app.core.logging import logger
 
 
@@ -38,10 +39,10 @@ class RateLimitMiddleware:
             )
             return
 
-        if count > 15:
+        if count > settings.RATE_LIMIT_PER_MINUTE:
             await RateLimitMiddleware.reject(
                 send, 429,
-                b'{"detail":"Rate limit exceeded. Maximum 15 requests per minute."}',
+                f'{{"detail":"Rate limit exceeded. Maximum {settings.RATE_LIMIT_PER_MINUTE} requests per minute."}}'.encode(),
                 max(1, ttl),
             )
             return

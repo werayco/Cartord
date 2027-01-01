@@ -560,3 +560,7 @@ Make equivalents are `make k8s-secret`, `make k8s-init`, and `make k8s-debezium-
 # API Documentation
 
 See [`shared/docs/setups/apis_setup.md`](shared/docs/setups/apis_setup.md) for the full, up-to-date endpoint reference (base URLs, payloads, and auth requirements).
+
+### HTTP rate limit
+
+All seven backend services read `RATE_LIMIT_PER_MINUTE` from the environment. It defaults to `15` requests per client IP per minute and must be a positive integer. The existing route exclusions and rate-limit windows remain unchanged. Set it in each service `.env` locally or in the `cartord/prod/app` AWS Secrets Manager object in production. After updating the AWS value, refresh `cartord-secrets` and restart the application deployments so their environment picks up the new value.

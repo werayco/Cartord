@@ -4,17 +4,17 @@ from math import ceil
 from uuid import uuid4
 
 from redis.exceptions import RedisError
+from app.core.config import settings
 
 
 logger = logging.getLogger(__name__)
 
-# Redis's clock and a single script keep the window consistent across workers.
 RATE_LIMIT_SCRIPT = """
 local clock = redis.call('TIME')
 local now = tonumber(clock[1]) * 1000 + math.floor(tonumber(clock[2]) / 1000)
 local window = 60000
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - window)
-if redis.call('ZCARD', KEYS[1]) >= 15 then
+if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[2]) then
     local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
     return math.max(1, tonumber(oldest[2]) + window - now)
 end
@@ -43,7 +43,7 @@ class RateLimitMiddleware:
         client_ip = client[0] if client else "unknown"
         try:
             wait_ms = await self.redis.eval(
-                RATE_LIMIT_SCRIPT, 1, f"{self.key_prefix}{client_ip}", uuid4().hex
+                RATE_LIMIT_SCRIPT, 1, f"{self.key_prefix}{client_ip}", uuid4().hex, settings.RATE_LIMIT_PER_MINUTE
             )
         except RedisError:
             logger.warning("Search rate-limit Redis unavailable")
@@ -55,7 +55,7 @@ class RateLimitMiddleware:
         if wait_ms > 0:
             await self.reject(
                 send, 429,
-                b'{"detail":"Rate limit exceeded. Maximum 15 requests per minute."}',
+                f'{{"detail":"Rate limit exceeded. Maximum {settings.RATE_LIMIT_PER_MINUTE} requests per minute."}}'.encode(),
                 max(1, ceil(wait_ms / 1000)),
             )
             return

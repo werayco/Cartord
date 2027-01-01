@@ -1,9 +1,12 @@
 from decimal import Decimal
 from pydantic import Field
+from pydantic import PositiveInt
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
+    RATE_LIMIT_PER_MINUTE: PositiveInt = 15
+
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
     EXCHANGE_RATE_API_KEY: str = ""

@@ -1,7 +1,10 @@
+from pydantic import PositiveInt
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
+    RATE_LIMIT_PER_MINUTE: PositiveInt = 15
+
     OTEL_SERVICE_NAME: str = "search_service"
 
     SENTRY_DSN: str = ""
