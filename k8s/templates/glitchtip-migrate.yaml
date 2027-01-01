@@ -1,0 +1,61 @@
+{{- if and .Values.glitchtip.enabled .Values.glitchtip.productionBootstrap }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: glitchtip-migrate-{{ .Values.glitchtip.image.tag | replace "." "-" }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  activeDeadlineSeconds: 900
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        workload: monitoring
+      tolerations:
+      - key: workload
+        operator: Equal
+        value: monitoring
+        effect: NoSchedule
+      containers:
+      - name: migrate
+        image: "glitchtip/glitchtip:{{ .Values.glitchtip.image.tag }}"
+        command: ["sh", "-ec"]
+        args:
+        - |
+          bin/run-migrate.sh
+          python manage.py shell <<'PY'
+          import os
+          from django.contrib.auth import get_user_model
+          from django.db import transaction
+          from allauth.account.models import EmailAddress
+          with transaction.atomic():
+              User = get_user_model()
+              email = os.environ["ADMIN_EMAIL"]
+              user = User.objects.filter(email__iexact=email).first()
+              if user is None:
+                  user = User.objects.create_superuser(email=email, password=os.environ["ADMIN_PASSWORD"])
+              if not user.is_superuser:
+                  raise RuntimeError("Bootstrap email belongs to a non-administrator")
+              EmailAddress.objects.update_or_create(user=user, email=user.email, defaults={"verified": True, "primary": True})
+          print("Administrator account ready")
+          PY
+        envFrom:
+        - secretRef:
+            name: glitchtip-secrets
+        - secretRef:
+            name: glitchtip-bootstrap
+        env:
+        - name: GLITCHTIP_DOMAIN
+          value: {{ .Values.glitchtip.glitchtip.domain | quote }}
+        - name: EMAIL_BACKEND
+          value: django.core.mail.backends.dummy.EmailBackend
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 1000m
+            memory: 1Gi
+{{- end }}

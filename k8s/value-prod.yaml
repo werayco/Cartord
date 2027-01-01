@@ -135,30 +135,60 @@ frontend-service:
       - path: /
         pathType: Prefix
 glitchtip:
-  enabled: false
+  enabled: true
+  productionBootstrap: true
+  fullnameOverride: glitchtip
+  image:
+    tag: "6.2.3"
   glitchtip:
     database:
-      existingSecret: cartord-secrets
+      existingSecret: glitchtip-secrets
       existingSecretKey: DATABASE_URL
     domain: https://errors.devrayco.name.ng
-    existingSecret: cartord-secrets
+    existingSecret: glitchtip-secrets
     existingSecretKey: SECRET_KEY
+    valkey:
+      existingSecret: glitchtip-secrets
+      existingSecretKey: REDIS_URL
+  migrationJob:
+    enabled: false
+  extraEnvVars:
+  - name: ENABLE_USER_REGISTRATION
+    value: "false"
+  - name: ENABLE_SOCIAL_APPS_USER_REGISTRATION
+    value: "false"
+  - name: ENABLE_ORGANIZATION_CREATION
+    value: "false"
+  - name: CSRF_TRUSTED_ORIGINS
+    value: https://errors.devrayco.name.ng
+  - name: EMAIL_BACKEND
+    value: django.core.mail.backends.dummy.EmailBackend
+  - name: GLITCHTIP_MAX_EVENT_LIFE_DAYS
+    value: "30"
+  nodeSelector:
+    workload: monitoring
+  tolerations:
+  - key: workload
+    operator: Equal
+    value: monitoring
+    effect: NoSchedule
   ingress:
     annotations:
-      cert-manager.io/cluster-issuer: letsencrypt-prod
-      traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-      traefik.ingress.kubernetes.io/router.tls: "true"
-    className: traefik
+      alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:310405615855:certificate/d9b67216-fd29-4e86-a365-6de0e477b77f
+      alb.ingress.kubernetes.io/group.name: cartord
+      alb.ingress.kubernetes.io/healthcheck-path: /_health/
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/target-type: ip
+    className: alb
     enabled: true
     hosts:
     - host: errors.devrayco.name.ng
       paths:
       - path: /
         pathType: Prefix
-    tls:
-    - hosts:
-      - errors.devrayco.name.ng
-      secretName: glitchtip-tls-secret
+    tls: []
   postgresql:
     enabled: false
   replicaCount: 1
@@ -170,22 +200,7 @@ glitchtip:
       cpu: 250m
       memory: 512Mi
   valkey:
-    dataStorage:
-      enabled: false
-    enabled: true
-    livenessProbe:
-      failureThreshold: 6
-      timeoutSeconds: 5
-    resources:
-      limits:
-        cpu: 250m
-        memory: 256Mi
-      requests:
-        cpu: 50m
-        memory: 64Mi
-    startupProbe:
-      failureThreshold: 30
-      timeoutSeconds: 5
+    enabled: false
 grafana:
   admin:
     existingSecret: cartord-secrets
