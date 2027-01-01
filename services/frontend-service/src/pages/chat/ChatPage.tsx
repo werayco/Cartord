@@ -86,8 +86,9 @@ const newConversation = (): Conversation => ({ id: uid(), title: "New chat", upd
 export default function ChatPage() {
   const location = useLocation();
   const openFresh = (location.state as { newConversation?: boolean } | null)?.newConversation === true;
-  const { user, role, logout } = useAuth();
+  const { user, role, logout, status: authStatus } = useAuth();
   const { profile } = useOnboarding();
+  const currency = authStatus === "authed" && profile?.currency === "USD" ? "USD" : "NGN";
   const displayName = profile?.preferred_name.trim() || user?.name || user?.username;
   const [welcomeGreeting] = useState(() => welcomeGreetings[Math.floor(Math.random() * welcomeGreetings.length)]);
   const [chats, setChats] = usePersisted<Conversation[]>(user ? `cartord.${user.username}.chats` : null, []);
@@ -738,7 +739,7 @@ export default function ChatPage() {
           {(!active || active.messages.length === 0) && (
             <div className="chat-starters mx-auto mt-4 grid max-w-3xl grid-cols-1 gap-2 sm:grid-cols-2">
               {[
-                { title: "Find products", prompt: "Show me hoodies under USD xxxx", icon: "search" as const },
+                { title: "Find products", prompt: `Show me hoodies under ${currency} xxxx`, icon: "search" as const },
                 { title: "Track an order", prompt: "what is the status of my order?", icon: "package" as const },
                 { title: "Wallet & transfers", prompt: "I want to make a transfer", icon: "wallet" as const },
                 { title: "Returns & help", prompt: "How do I return an item?", icon: "chat" as const },
