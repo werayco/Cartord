@@ -741,7 +741,7 @@ export default function ChatPage() {
           {(!active || active.messages.length === 0) && (
             <div className="chat-starters mx-auto mt-4 grid max-w-3xl grid-cols-1 gap-2 sm:grid-cols-2">
               {[
-                { title: "Find products", prompt: `Show me hoodies under ${currency} xxxx`, icon: "search" as const },
+                { title: "Find products", prompt: `Show me product under ${currency} xxxx`, icon: "search" as const },
                 { title: "Track an order", prompt: "what is the status of my order?", icon: "package" as const },
                 { title: "Wallet & transfers", prompt: "I want to make a transfer", icon: "wallet" as const },
                 { title: "Returns & help", prompt: "How do I return an item?", icon: "chat" as const },
