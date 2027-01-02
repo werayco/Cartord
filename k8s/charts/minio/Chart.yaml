@@ -2,5 +2,5 @@ apiVersion: v2
 name: minio
 description: Single-node MinIO for Cartord local development
 type: application
-version: 0.1.5
+version: 0.1.8
 appVersion: "2025.7.23"

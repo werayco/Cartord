@@ -2,44 +2,44 @@ apiVersion: v2
 name: cartord-k8s
 description: CartOrd microservices platform
 type: application
-version: 0.1.5
+version: 0.1.8
 appVersion: "1.0.0"
 
 dependencies:
   - name: ai-service
-    version: "0.1.5"
+    version: "0.1.8"
     repository: "file://charts/ai-service"
 
   - name: auth-service
-    version: "0.1.5"
+    version: "0.1.8"
     repository: "file://charts/auth-service"
 
   - name: inventory-service
-    version: "0.1.5"
+    version: "0.1.8"
     repository: "file://charts/inventory-service"
 
   - name: notification-service
-    version: "0.1.5"
+    version: "0.1.8"
     repository: "file://charts/notification-service"
 
   - name: order-service
-    version: "0.1.5"
+    version: "0.1.8"
     repository: "file://charts/order-service"
 
   - name: payment-service
-    version: "0.1.5"
+    version: "0.1.8"
     repository: "file://charts/payment-service"
 
   - name: search-service
-    version: "0.1.5"
+    version: "0.1.8"
     repository: "file://charts/search-service"
 
   - name: frontend-service
-    version: "0.1.5"
+    version: "0.1.8"
     repository: "file://charts/frontend-service"
 
   - name: postgres
-    version: "0.1.5"
+    version: "0.1.8"
     repository: "file://charts/postgres"
 
   - name: redis
@@ -89,10 +89,10 @@ dependencies:
     condition: grafana.enabled
 
   - name: debezium-connect
-    version: "0.1.5"
+    version: "0.1.8"
     repository: "file://charts/debezium-connect"
 
   - name: minio
-    version: "0.1.5"
+    version: "0.1.8"
     repository: "file://charts/minio"
     condition: minio.enabled
