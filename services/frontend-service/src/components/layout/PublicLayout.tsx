@@ -70,7 +70,7 @@ function Navbar() {
           ) : (
             <>
               <Link onClick={beginRouteTransition} to="/signin" className="hidden px-3 text-sm font-semibold hover:underline sm:inline">Sign in</Link>
-              <LinkButton to="/signup" size="sm">Get started</LinkButton>
+              <LinkButton to="/signin" size="sm">Get started</LinkButton>
             </>
           )}
           <ThemeToggle />
@@ -154,7 +154,7 @@ function LandingFooter() {
       <div className="landing-footer-panel rounded-2xl px-5 py-7 text-white/70 sm:px-8 lg:px-10 lg:py-9">
         <div className="mb-9 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white/5 p-5">
           <div><h2 className="text-lg font-semibold text-white">Start shopping smarter today</h2><p className="mt-1 text-sm text-white/60">Explore independent sellers and find your next favorite.</p></div>
-          <Link to="/shop" className="rounded-[5px] bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-slate-200">Get started</Link>
+          <Link to="/signin" className="rounded-[5px] bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-slate-200">Get started</Link>
         </div>
         <nav aria-label="Footer" className="grid grid-cols-2 items-start gap-x-4 gap-y-6 md:grid-cols-[1fr_1fr_1.45fr_1fr_1fr] md:gap-5">
           <div className="col-span-2 flex justify-center pb-1 md:col-span-1 md:col-start-3 md:row-start-1 md:self-center md:pb-0">
