@@ -564,3 +564,15 @@ See [`shared/docs/setups/apis_setup.md`](shared/docs/setups/apis_setup.md) for t
 ### HTTP rate limit
 
 All seven backend services read `RATE_LIMIT_PER_MINUTE` from the environment. It defaults to `15` requests per client IP per minute and must be a positive integer. The existing route exclusions and rate-limit windows remain unchanged. Set it in each service `.env` locally or in the `cartord/prod/app` AWS Secrets Manager object in production. After updating the AWS value, refresh `cartord-secrets` and restart the application deployments so their environment picks up the new value.
+
+### Password recovery
+
+`/forgot-password` requests a reset email for a buyer or seller account. Auth issues a JWT with a dedicated password-reset purpose and audience, a unique `jti`, and a 15-minute expiry (`PASSWORD_RESET_EXPIRE_MINUTES`). The notification service delivers the absolute `${FRONTEND_BASE_URL}/reset-password?token=...` link through the existing outbox/Kafka flow.
+
+The reset page collects and confirms a new password. Auth locks the account row and checks the stored token hash before updating the password and deleting the reset record in one transaction. New requests replace earlier links; email or password changes invalidate them. Requests return a generic response and have a one-minute per-account cooldown in addition to HTTP rate limiting. Refresh tokens are revoked on completion; already-issued access tokens remain valid until their normal expiry.
+
+Apply the auth migration `20270102_password_reset` before deploying this feature. The JWT is included in the email outbox payload for delivery, so outbox data, Kafka messages, and dead-letter messages must retain their existing restricted access. No reset token is stored in browser storage.
+
+### About page
+
+The public `/about` page introduces Cartord, its creator Ayodeji Ray, and the main shopping and selling flows. It links to the repository, resume, and LinkedIn profile. To replace the circular photo placeholder, add a portrait to `services/frontend-service/public/ayodeji-ray.jpg` and set `creatorPhoto` to `/ayodeji-ray.jpg` in `services/frontend-service/src/pages/About.tsx`.

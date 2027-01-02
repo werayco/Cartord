@@ -1,6 +1,9 @@
+import { consumeOAuthRedirect } from "./lib/authRedirect";
+import About from "./pages/About";
+import { ResetPassword } from "./pages/auth/ResetPassword";
 import { CurrencyProvider } from "./context/CurrencyContext";
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AuthLayout } from "./components/layout/AuthLayout";
 import { DashboardLayout, type NavItem } from "./components/layout/DashboardLayout";
 import { PublicLayout } from "./components/layout/PublicLayout";
@@ -89,8 +92,11 @@ function GoogleOAuthCallback() {
     "Almost ready",
   ];
   const [messageIndex, setMessageIndex] = useState(0);
+  const callbackHandled = useRef(false);
 
   useEffect(() => {
+    if (callbackHandled.current) return;
+    callbackHandled.current = true;
     const messageTimer = window.setInterval(() => {
       setMessageIndex((index) => (index + 1) % messages.length);
     }, 900);
@@ -103,7 +109,7 @@ function GoogleOAuthCallback() {
     const role = resolveRole(tokens.access, "buyer");
     tokenStore.set({ access: tokens.access, refresh: tokens.refresh, role }, true);
     // Reload so AuthProvider initializes its in-memory state from tokenStore.
-    window.location.replace(role === "buyer" ? "/shop" : homeFor(role));
+    window.location.replace(consumeOAuthRedirect() ?? (role === "buyer" ? "/shop" : homeFor(role)));
     return () => window.clearInterval(messageTimer);
   }, []);
 
@@ -121,8 +127,9 @@ export default function App() {
     <OnboardingProvider><CurrencyProvider><Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<Landing />} />
+        <Route path="about" element={<About />} />
         <Route path="shop" element={<Shop />} />
-        <Route path="product/:sku" element={<ProductDetail />} />
+        <Route element={<RequireAuth />}><Route path="product/:sku" element={<ProductDetail />} /></Route>
         <Route path="*" element={<NotFound />} />
       </Route>
 
@@ -132,6 +139,7 @@ export default function App() {
         <Route path="signin" element={<SignIn />} />
         <Route path="signup" element={<SignUp />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
+        <Route path="reset-password" element={<ResetPassword />} />
         <Route path="verify-account" element={<VerifyAccount />} />
         <Route path="mfa" element={<MfaPage />} />
       </Route>

@@ -19,11 +19,13 @@ export function AuthLayout() {
   const signIn = useMatch("/signin");
   const signUp = useMatch("/signup");
   const forgotPassword = useMatch("/forgot-password");
-  const showDashboardPreview = Boolean(signIn || signUp || forgotPassword);
+  const resetPassword = useMatch("/reset-password");
+  const useSignInDesign = Boolean(signIn || signUp || forgotPassword || resetPassword);
+  const showDashboardPreview = Boolean(signIn || signUp || forgotPassword || resetPassword);
 
-  if (signIn || signUp || forgotPassword) {
+  if (signIn || signUp || forgotPassword || resetPassword) {
     return (
-      <div className={`auth-layout fluid-backdrop relative min-h-dvh bg-surface ${signIn || signUp ? "signin-revamp" : ""} ${showDashboardPreview ? "auth-account" : ""}`}>
+      <div className={`auth-layout fluid-backdrop relative min-h-dvh bg-surface ${useSignInDesign ? "signin-revamp" : ""} ${showDashboardPreview ? "auth-account" : ""}`}>
         <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
           {!showDashboardPreview && <Logo />}
           <div className="ml-auto flex items-center gap-3">
@@ -36,7 +38,7 @@ export function AuthLayout() {
           </div>
         </header>
         <main className="grid min-h-dvh md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          {signIn || signUp ? <SignInHero role={loginRole} /> : showDashboardPreview ? (
+          {useSignInDesign ? <SignInHero role={loginRole} /> : showDashboardPreview ? (
             <aside className={`auth-dashboard-panel relative isolate my-5 ml-5 hidden flex-col justify-center overflow-hidden rounded-2xl px-7 pb-8 pt-24 md:flex lg:my-6 lg:ml-6 lg:px-12 ${darkMode ? "bg-white text-fixed-ink" : "bg-fixed-ink text-white"}`}>
               <div aria-hidden="true" className={`pointer-events-none absolute -right-32 -top-32 -z-10 h-[32rem] w-[32rem] rounded-full border-[70px] ${darkMode ? "border-slate-100" : "border-white/5"}`} />
               <div aria-hidden="true" className={`pointer-events-none absolute -bottom-40 -left-32 -z-10 h-[32rem] w-[32rem] rotate-12 rounded-[5rem] border-[65px] ${darkMode ? "border-slate-100" : "border-white/5"}`} />

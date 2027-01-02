@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { searchApi } from "../../api/search";
 import { useAuth } from "../../context/AuthContext";
@@ -19,6 +19,8 @@ export default function ProductDetail() {
   const { addToCart, toggleWish, isWished, pushRecent } = useShop();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
+  const [resumeError, setResumeError] = useState("");
+  const resumed = useRef<string | null>(null);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
 
@@ -34,7 +36,22 @@ export default function ProductDetail() {
     setSelectedImageId(null);
     setQty(1);
     setAdded(false);
+    setResumeError("");
   }, [product?.sku]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (!product || role !== "buyer" || params.get("addToCart") !== "1" || resumed.current === location.key) return;
+    resumed.current = location.key;
+    params.delete("addToCart");
+    navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
+    if (product.available_quantity <= 0) {
+      setResumeError("This product is now out of stock and could not be added to your cart.");
+      return;
+    }
+    addToCart(product);
+    setAdded(true);
+  }, [product, role, location.key, location.pathname, location.search, navigate, addToCart]);
 
   if (error) return <div className="mx-auto max-w-5xl px-4 py-10"><ErrorState message={error} onRetry={reload} /></div>;
   if (loading) return <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 md:grid-cols-2"><Skeleton className="h-80" /><Skeleton className="h-80" /></div>;
@@ -85,6 +102,7 @@ export default function ProductDetail() {
           <p className="mt-1 text-sm text-ink/50">SKU {product.sku}</p>
           <p className="mt-4 text-3xl font-extrabold">{money(product.unit_price)}</p>
           <div className="mt-2"><StockBadge qty={product.available_quantity} /></div>
+          {resumeError && <p role="alert" className="mt-4 text-sm text-red-600">{resumeError}</p>}
           <p className="mt-5 whitespace-pre-line text-ink/75">{product.description || "No description provided."}</p>
 
           {role === "buyer" ? (

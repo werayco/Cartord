@@ -1,3 +1,4 @@
+import { getRedirectTarget, rememberOAuthRedirect } from "../../lib/authRedirect";
 ﻿import { Logo } from "../../components/Logo";
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useOutletContext } from "react-router-dom";
@@ -18,22 +19,6 @@ const roles: Array<{ id: LoginRole; label: string }> = [
   { id: "buyer", label: "Buyer" },
   { id: "seller", label: "Seller" },
 ];
-
-function getRedirectTarget(value: unknown): string | null {
-  let target: string | null = null;
-  if (typeof value === "string") {
-    target = value;
-  } else if (value && typeof value === "object") {
-    const location = value as Record<string, unknown>;
-    if (typeof location.pathname === "string") {
-      target = `${location.pathname}${typeof location.search === "string" ? location.search : ""}${typeof location.hash === "string" ? location.hash : ""}`;
-    }
-  }
-
-  if (!target || !target.startsWith("/") || target.startsWith("//")) return null;
-  if (target.split(/[?#]/, 1)[0] === "/signin") return null;
-  return target;
-}
 
 export function RoleTabs<T extends string>({
   value,
@@ -87,7 +72,10 @@ export default function SignIn() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const redirect = getRedirectTarget(state.from) ?? getRedirectTarget(new URLSearchParams(location.search).get("redirect"));
+
   const continueWithGoogle = () => {
+    rememberOAuthRedirect(redirect);
     window.location.assign(`${config.services.auth}/api/v1/auth/google/login?role=${role}`);
   };
 
@@ -100,9 +88,7 @@ export default function SignIn() {
     setApiError(null);
     try {
       const resolved = await login(role, username.trim(), password, remember);
-      const redirect =
-        getRedirectTarget(state.from) ??
-        getRedirectTarget(new URLSearchParams(location.search).get("redirect"));
+      rememberOAuthRedirect(null);
       navigate(redirect ?? (resolved === "buyer" ? "/shop" : homeFor(resolved)), { replace: true });
     } catch (err) {
       setApiError(errorMessage(err));
@@ -117,7 +103,7 @@ export default function SignIn() {
         <h1 className="whitespace-nowrap text-[clamp(1rem,5vw,1.75rem)] font-semibold tracking-tight">Welcome back to Cartord</h1>
         <p className="mt-2 text-sm text-ink/70">
           Don't have an account?{" "}
-          <Link to="/signup" className="inline-flex items-center gap-1 whitespace-nowrap font-bold text-ink/70 hover:underline">
+          <Link to={redirect ? `/signup?redirect=${encodeURIComponent(redirect)}` : "/signup"} className="inline-flex items-center gap-1 whitespace-nowrap font-bold text-ink/70 hover:underline">
             Register now <Icon name="arrow" size={13} className="-rotate-45" />
           </Link>
         </p>

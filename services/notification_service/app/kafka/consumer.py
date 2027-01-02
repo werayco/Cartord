@@ -18,6 +18,7 @@ from app.core.utils import payment_receipt_details
 from app.services.email_client import email_service
 
 import html
+from urllib.parse import urlsplit
 
 
 logger = logging.getLogger(__name__)
@@ -196,12 +197,15 @@ class KafkaConsumer:
 
             return
 
-        reset_url = event_data.get("reset_url", "/forgot-password")
+        reset_url = event_data.get("reset_url")
+        parsed_url = urlsplit(str(reset_url or ""))
+        if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+            raise ValueError("Password reset email requires an absolute HTTP(S) URL")
 
         await email_service.send_email(
             to=email,
             subject="Reset your Cartord password",
-            html_body=f'<html><body><h1>Reset your password</h1><p>Use the link below to continue resetting your Cartord password.</p><p><a href="{html.escape(str(reset_url))}">Reset password</a></p></body></html>',
+            html_body=f'<html><body><h1>Reset your password</h1><p>Use this single-use link to choose a new password for your Cartord account.</p><p><a href="{html.escape(str(reset_url))}">Reset password</a></p><p>This link expires shortly. If you did not request a password reset, you can ignore this email.</p></body></html>',
             from_email=settings.EMAIL_FROM.strip(),
             from_name="Cartord",
         )

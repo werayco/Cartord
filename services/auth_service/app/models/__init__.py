@@ -8,3 +8,5 @@ from app.models.outbox import OutboxEvent
 from app.models.seller import Seller
 
 from app.models.llm_api_key import LLMApiKey
+
+from app.models.password_reset import PasswordReset

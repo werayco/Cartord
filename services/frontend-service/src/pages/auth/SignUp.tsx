@@ -1,3 +1,4 @@
+import { getRedirectTarget } from "../../lib/authRedirect";
 ﻿import { Logo } from "../../components/Logo";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams, useOutletContext } from "react-router-dom";
@@ -16,6 +17,8 @@ export default function SignUp() {
   const { registerBuyer, registerSeller } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const redirect = getRedirectTarget(params.get("redirect"));
+  const signInPath = redirect ? `/signin?redirect=${encodeURIComponent(redirect)}` : "/signin";
   const [kind, setKind] = useState<Kind>(params.get("role") === "seller" ? "seller" : "buyer");
   const { setLoginRole } = useOutletContext<{ setLoginRole: (role: Kind) => void }>();
   useEffect(() => { setLoginRole(kind); }, [kind, setLoginRole]);
@@ -44,7 +47,7 @@ export default function SignUp() {
     try {
       if (kind === "buyer") await registerBuyer({ ...base, shipping_address: form.shipping_address.trim() });
       else await registerSeller(base);
-      navigate("/signin", { replace: true, state: { notice: "Account created. Sign in to continue." } });
+      navigate(signInPath, { replace: true, state: { notice: "Account created. Sign in to continue." } });
     } catch (err) {
       setApiError(errorMessage(err));
     } finally {
@@ -58,7 +61,7 @@ export default function SignUp() {
         <h1 className="whitespace-nowrap text-[min(1.75rem,8cqi)] font-semibold tracking-tight">Create your Cartord account</h1>
         <p className="mt-2 text-sm text-ink/70">
           Already have an account?{" "}
-          <Link to="/signin" className="inline-flex items-center gap-1 whitespace-nowrap font-bold text-ink/70 hover:underline">
+          <Link to={signInPath} className="inline-flex items-center gap-1 whitespace-nowrap font-bold text-ink/70 hover:underline">
             Sign in <Icon name="arrow" size={13} className="-rotate-45" />
           </Link>
         </p>

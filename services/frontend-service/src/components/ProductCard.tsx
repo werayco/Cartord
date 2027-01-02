@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import type { Product } from "../api/types";
 import { useAuth } from "../context/AuthContext";
 import { useShop } from "../context/ShopContext";
@@ -41,9 +41,10 @@ export function StockBadge({ qty }: { qty: number }) {
 }
 
 export function ProductCard({ product, compact = false, catalogue = false, dashboard = false }: { product: Product; compact?: boolean; catalogue?: boolean; dashboard?: boolean }) {
-  const { role } = useAuth();
+  const { role, status } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
+  const productPath = `/product/${encodeURIComponent(product.sku)}`;
+  const productLink = status === "authed" ? productPath : `/signin?redirect=${encodeURIComponent(productPath)}`;
   const { addToCart, toggleWish, isWished, cart, setQty, removeLine } = useShop();
   const quantity = cart.find((line) => line.sku === product.sku)?.quantity ?? 0;
   const wished = isWished(product.sku);
@@ -52,7 +53,7 @@ export function ProductCard({ product, compact = false, catalogue = false, dashb
   return (
     <article className={dashboard ? "flex min-w-0 flex-col rounded-2xl border border-ink/10 bg-surface p-3" : catalogue ? "flex min-w-0 flex-col rounded-2xl border landing-border landing-surface p-2 transition-shadow hover:shadow-card sm:rounded-3xl sm:p-3" : "card flex flex-col p-3"}>
       <div className="relative">
-        <Link to={`/product/${encodeURIComponent(product.sku)}`} aria-label={`View ${product.name}`} className={catalogue ? "group block overflow-hidden rounded-xl" : undefined}>
+        <Link to={productLink} aria-label={`View ${product.name}`} className={catalogue ? "group block overflow-hidden rounded-xl" : undefined}>
           <ProductVisual product={product} catalogue={catalogue} className={catalogue ? "aspect-[6/5]" : compact ? "h-24" : "h-36"} />
         </Link>
         {role === "buyer" && (
@@ -67,7 +68,7 @@ export function ProductCard({ product, compact = false, catalogue = false, dashb
         )}
       </div>
       <div className={`mt-3 flex flex-1 flex-col gap-1 ${catalogue ? "px-1" : ""}`}>
-        <Link to={`/product/${encodeURIComponent(product.sku)}`} className={`line-clamp-2 font-bold hover:underline ${catalogue ? "text-sm sm:text-base" : "text-sm"}`}>
+        <Link to={productLink} className={`line-clamp-2 font-bold hover:underline ${catalogue ? "text-sm sm:text-base" : "text-sm"}`}>
           {product.name}
         </Link>
         <p className={`truncate text-xs ${catalogue ? "landing-muted" : "text-ink/60"}`}>SKU {product.sku}</p>
@@ -85,7 +86,7 @@ export function ProductCard({ product, compact = false, catalogue = false, dashb
       ) : !compact && (
         <Button variant={catalogue ? "ghost" : "outline"} size="sm" className={`mt-3 w-full ${catalogue ? "min-h-9 landing-secondary" : ""}`} disabled={role === "buyer" && soldOut} onClick={() => {
           if (role !== "buyer") {
-            const from = `${location.pathname}${location.search}`;
+            const from = `${productPath}?addToCart=1`;
             navigate(`/signin?redirect=${encodeURIComponent(from)}`);
             return;
           }

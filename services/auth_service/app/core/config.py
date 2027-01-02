@@ -4,6 +4,7 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     RATE_LIMIT_PER_MINUTE: PositiveInt = 15
+    PASSWORD_RESET_EXPIRE_MINUTES: PositiveInt = 15
 
     OTEL_SERVICE_NAME: str = "auth_service"
 

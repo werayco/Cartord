@@ -32,7 +32,7 @@ function Navbar() {
     update(); window.addEventListener("scroll", update, { passive: true });
     return () => window.removeEventListener("scroll", update);
   }, [pathname]);
-  const themed = isHome || pathname === "/shop" || pathname.startsWith("/product/");
+  const themed = isHome || pathname === "/about" || pathname === "/shop" || pathname.startsWith("/product/");
   const isBuyer = status === "authed" && role === "buyer";
   const accountMenu = role === "seller"
     ? [{ to: "/seller", label: "Dashboard", icon: "layout", end: true }, { to: "/seller/profile", label: "Settings", icon: "settings" }]
@@ -48,6 +48,7 @@ function Navbar() {
         <nav className={`hidden items-center gap-1 ${isHome || themed ? "lg:flex absolute left-1/2 -translate-x-1/2" : "ml-4 lg:flex"}`} aria-label="Main">
           {themed && <NavLink to="/" end className={link}>Home</NavLink>}
           <NavLink to="/shop" className={link}>Shop</NavLink>
+          <NavLink to="/about" className={link}>About</NavLink>
           {status !== "authed" && <NavLink to="/chat" className={link}>AI assistant</NavLink>}
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -63,7 +64,7 @@ function Navbar() {
           )}
           {status === "authed" ? null : themed ? (
             <>
-              {!isHome && <Link to="/signup" className="rounded-full landing-yellow px-3 py-2 text-sm font-semibold transition-colors sm:px-4">Sign up</Link>}
+              {!isHome && pathname !== "/about" && <Link to="/signup" className="rounded-full landing-yellow px-3 py-2 text-sm font-semibold transition-colors sm:px-4">Sign up</Link>}
               <Link onClick={beginRouteTransition} to="/signin" className={isHome ? "landing-secondary order-1 inline-flex items-center gap-1.5 rounded-lg border landing-border px-2.5 py-2 text-xs font-semibold sm:px-4 sm:text-sm lg:order-none" : "landing-secondary hidden rounded-full px-5 py-2 text-sm font-semibold transition-colors sm:inline-flex"}>Sign in {isHome && <Icon name="arrow" size={13} className="-rotate-45" />}</Link>
             </>
           ) : (
@@ -120,6 +121,7 @@ function Navbar() {
           <div className="flex flex-col gap-1">
             {themed && <NavLink to="/" end className={link} onClick={() => setOpen(false)}>Home</NavLink>}
             <NavLink to="/shop" className={link} onClick={() => setOpen(false)}>Shop</NavLink>
+            <NavLink to="/about" className={link} onClick={() => setOpen(false)}>About</NavLink>
             <NavLink to="/signup?role=seller" className={link} onClick={() => setOpen(false)}>Sell</NavLink>
             {status !== "authed" && <NavLink to="/chat" className={link} onClick={() => setOpen(false)}>AI assistant</NavLink>}
             {themed && <a href="/#faq" className="rounded-full px-3 py-1.5 text-sm font-semibold landing-hover" onClick={() => setOpen(false)}>FAQ</a>}
@@ -135,7 +137,7 @@ const landingFooterGroups = [
   { title: "Marketplace", links: [{ label: "Browse products", to: "/shop" }, { label: "Ask the assistant", to: "/chat" }] },
   { title: "Account", links: [{ label: "Sign in", to: "/signin" }, { label: "Create an account", to: "/signup" }] },
   { title: "Sell", links: [{ label: "Start selling", to: "/signup?role=seller" }, { label: "Seller dashboard", to: "/seller" }] },
-  { title: "Help", links: [{ label: "Shopping FAQ", to: "#faq" }, { label: "Reset your password", to: "/forgot-password" }] },
+  { title: "Help", links: [{ label: "About Cartord", to: "/about" }, { label: "Shopping FAQ", to: "#faq" }, { label: "Reset your password", to: "/forgot-password" }] },
 ];
 
 function LandingFooter() {
@@ -196,6 +198,7 @@ function Footer() {
         <div>
           <h3 className={heading}>Marketplace</h3>
           <ul className="space-y-2 text-sm">
+            <li><Link className={link} to="/about">About Cartord</Link></li>
             <li><Link className={link} to="/shop">Browse products</Link></li>
             <li><Link className={link} to="/chat">Ask the AI assistant</Link></li>
             <li><Link className={link} to="/signup?role=seller">Become a seller</Link></li>
@@ -221,7 +224,7 @@ export function PublicLayout() {
   const themed = isHome || pathname === "/shop" || pathname.startsWith("/product/");
 
   return (
-    <div className={`flex min-h-screen flex-col ${isHome ? "landing-theme home-page" : themed ? "landing-theme catalogue-theme fluid-backdrop" : "fluid-backdrop"}`}>
+    <div className={`flex min-h-screen flex-col ${(isHome || pathname === "/about") ? "landing-theme home-page" : themed ? "landing-theme catalogue-theme fluid-backdrop" : "fluid-backdrop"}`}>
       {!isHome && <Navbar />}
       <main className="flex-1">
         <RouteContent><Outlet context={isHome ? <Navbar /> : undefined} /></RouteContent>

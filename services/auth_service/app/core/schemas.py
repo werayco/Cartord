@@ -1,4 +1,5 @@
 from enum import Enum
+from typing import Literal
 from uuid import UUID
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -35,6 +36,19 @@ class ChangePasswordRequest(BaseModel):
 
 class PasswordResetRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
+    role: Literal["buyer", "seller"] = "buyer"
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str = Field(min_length=1, max_length=4096)
+    new_password: str = Field(min_length=8, max_length=72)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password_bytes(cls, value):
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 UTF-8 bytes")
+        return value
 
 
 class TokenResponse(BaseModel):

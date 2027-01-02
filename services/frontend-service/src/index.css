@@ -882,3 +882,17 @@ html.route-leaving::after {
 .profile-personalize { background:#262626; color:#fff; }
 :root[data-theme="dark"] .profile-personalize { background:#f5f5f5; color:#262626; }
 .profile-personalize:hover { opacity:.85; }
+
+:root[data-theme="dark"] .about-page .about-primary {
+  background: #34d399;
+  color: #10251c;
+}
+:root[data-theme="dark"] .about-page .about-primary:hover {
+  background: #6ee7b7;
+}
+.about-page .about-source {
+  background: linear-gradient(135deg, #272727 0%, #222222 55%, #202020 100%);
+}
+:root[data-theme="dark"] .about-page .about-source {
+  border-color: rgb(255 255 255 / 0.2);
+}
